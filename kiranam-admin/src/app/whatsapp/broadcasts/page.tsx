@@ -22,7 +22,7 @@ import { Skeleton, SkeletonRegion, SkeletonTable } from '@/components/whatsapp/u
 const POLL_INTERVAL_MS = 5_000;
 const PAGE_SIZE = 25;
 
-type StatusTab = 'all' | 'sending' | 'sent' | 'failed' | 'draft';
+type StatusTab = 'all' | 'sending' | 'queued' | 'paused' | 'sent' | 'failed' | 'cancelled' | 'draft';
 
 function percent(numerator: number, denominator: number): number {
   return denominator ? Math.round((numerator / denominator) * 100) : 0;
@@ -106,7 +106,7 @@ export default function BroadcastsPage() {
   }, [anySending, fetchBroadcasts]);
 
   const counts = useMemo(() => {
-    const c: Record<StatusTab, number> = { all: 0, sending: 0, sent: 0, failed: 0, draft: 0 };
+    const c: Record<StatusTab, number> = { all: 0, sending: 0, queued: 0, paused: 0, sent: 0, failed: 0, cancelled: 0, draft: 0 };
     for (const b of broadcasts ?? []) {
       c.all++;
       if (b.status in c) c[b.status as StatusTab]++;
@@ -126,7 +126,7 @@ export default function BroadcastsPage() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const tabs: StatusTab[] = ['all', 'sending', 'sent', 'failed', 'draft'];
+  const tabs: StatusTab[] = ['all', 'sending', 'queued', 'paused', 'sent', 'failed', 'cancelled', 'draft'];
 
   const newButton = (
     <GatedButton canAct={canCreate} gateReason="create broadcasts" onClick={() => router.push('/whatsapp/broadcasts/new')}>

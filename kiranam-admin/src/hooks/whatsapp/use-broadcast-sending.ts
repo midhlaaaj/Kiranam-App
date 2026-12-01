@@ -417,6 +417,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         contacts = sortByEngagement(contacts, await engagementScores(supabase));
       }
       const batchSize = payload.sendOptions?.batchSize && payload.sendOptions.batchSize > 0 ? Math.floor(payload.sendOptions.batchSize) : undefined;
+      const background = !!payload.sendOptions?.background;
 
       // ── Step 2: Create broadcast row ──────────────────────────────
       setProgress(10);
@@ -440,13 +441,17 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             engagedFirst: payload.sendOptions?.engagedFirst,
             batchSize,
           },
-          status: 'sending',
+          // A background broadcast stays a draft until every recipient row exists, so the
+          // server cannot start (or finish) on a half-written list.
+          status: background ? 'draft' : 'sending',
           total_recipients: contacts.length,
           sent_count: 0,
           delivered_count: 0,
           read_count: 0,
           replied_count: 0,
           failed_count: 0,
+          // Only sent when on, so a normal send never needs the background columns.
+          ...(background ? { background: true, batch_sent: 0 } : {}),
         })
         .select()
         .single();
@@ -490,6 +495,21 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             `Failed to insert recipient batch ${i / INSERT_BATCH_SIZE + 1}: ${recipientError.message}`,
           );
         }
+      }
+
+      // Background: the server sends from here on, so the browser can be closed.
+      if (background) {
+        setProgress(90);
+        await supabase.from('broadcasts').update({ status: 'sending' }).eq('id', broadcast.id);
+        const res = await fetch(`/api/whatsapp/broadcasts/${broadcast.id}/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'start' }),
+        }).catch(() => null);
+        // Even if this kick-off fails, the every-minute sender picks the broadcast up.
+        void res;
+        setProgress(100);
+        return broadcast.id;
       }
 
       // ── Step 4: Fetch recipients (joined contact) + preload custom values

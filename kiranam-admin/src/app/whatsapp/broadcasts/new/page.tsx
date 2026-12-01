@@ -34,7 +34,7 @@ export default function NewBroadcastPage() {
   const [variables, setVariables] = useState<Record<string, VariableMapping>>({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
-  const [sendOptions, setSendOptions] = useState<SendOptions>({});
+  const [sendOptions, setSendOptions] = useState<SendOptions>({ background: true });
 
   // The send runs from this tab: block in-app navigation (sidebar links etc.)
   // while it's in progress. Tab close/refresh is guarded in step 4.

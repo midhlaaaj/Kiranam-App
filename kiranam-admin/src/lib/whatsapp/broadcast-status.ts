@@ -37,6 +37,8 @@ export const broadcastStatusConfig: Record<BroadcastStatus, StatusDisplay> = {
   failed: { label: "failed", classes: DANGER },
   // Hit the daily limit; the rest are waiting for allowance.
   queued: { label: "queued", classes: INFO },
+  paused: { label: "paused", classes: WARNING },
+  cancelled: { label: "cancelled", classes: NEUTRAL },
 };
 
 export const recipientStatusConfig: Record<RecipientStatus, StatusDisplay> = {

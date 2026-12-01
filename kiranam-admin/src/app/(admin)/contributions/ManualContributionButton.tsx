@@ -46,11 +46,18 @@ export function ManualContributionButton() {
   // resolves well before anyone could plausibly open it.
   const [contributors, setContributors] = useState<ContributorOption[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
+  // null = still loading, true = failed. A silent failure used to leave the
+  // search box returning nothing with no explanation.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    getManualContributionOptions().then((opts) => {
-      setContributors(opts.contributors);
-      setCampaigns(opts.campaigns);
-    }).catch(() => {});
+    getManualContributionOptions()
+      .then((opts) => {
+        setContributors(opts.contributors);
+        setCampaigns(opts.campaigns);
+        setLoaded(true);
+      })
+      .catch(() => setLoadFailed(true));
   }, []);
 
   useEffect(() => {
@@ -127,6 +134,15 @@ export function ManualContributionButton() {
                 className={inputClass}
                 autoFocus
               />
+              {query.trim() && matches.length === 0 && (
+                <p className="mt-1.5 text-xs text-kiranam-muted" role="status">
+                  {loadFailed
+                    ? 'Could not load contributors. Refresh the page and try again.'
+                    : !loaded
+                      ? 'Loading contributors…'
+                      : 'No contributor matches that name, phone or KK number.'}
+                </p>
+              )}
               {matches.length > 0 && (
                 <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-kiranam-border bg-kiranam-surface shadow-elevation-md">
                   {matches.map((c) => (

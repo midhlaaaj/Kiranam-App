@@ -386,7 +386,7 @@ export interface Deal {
   assignee?: Profile;
 }
 
-export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'queued';
+export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'queued' | 'paused' | 'cancelled';
 export type RecipientStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed';
 
 export interface Broadcast {
@@ -408,6 +408,14 @@ export interface Broadcast {
   replied_count: number;
   failed_count: number;
   created_at: string;
+  /** True when the server sends it, so it keeps going with the browser closed. */
+  background?: boolean;
+  /** When the next daily batch is due (queued background broadcasts). */
+  next_batch_at?: string | null;
+  /** Last time the server-side sender did any work on this broadcast. */
+  last_run_at?: string | null;
+  /** Why a broadcast is paused. */
+  pause_reason?: string | null;
 }
 
 export interface BroadcastRecipient {

@@ -178,6 +178,8 @@ export default function BroadcastDetailPage() {
 
   const { retryFailed, sendRemaining, isProcessing: retrying, sentSoFar, totalToSend } = useBroadcastSending();
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [controlBusy, setControlBusy] = useState(false);
   const [retryHeaderUrl, setRetryHeaderUrl] = useState('');
 
   // A send or retry runs from this tab: block in-app links and warn on close while it runs.
@@ -234,7 +236,8 @@ export default function BroadcastDetailPage() {
   const createdAt = broadcast?.created_at;
   useEffect(() => {
     if (!createdAt || retrying) return;
-    if (Date.now() - new Date(createdAt).getTime() > 24 * 3600 * 1000) return;
+    const running = ['sending', 'queued', 'paused'].includes(broadcast?.status ?? '');
+    if (!running && Date.now() - new Date(createdAt).getTime() > 24 * 3600 * 1000) return;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') fetchData();
     }, broadcast?.status === 'sending' ? 5000 : 15000);
@@ -268,17 +271,52 @@ export default function BroadcastDetailPage() {
     fetchData();
   }
 
+  async function runControl(action: 'pause' | 'resume' | 'cancel' | 'send-now') {
+    setControlBusy(true);
+    try {
+      const res = await fetch(`/api/whatsapp/broadcasts/${broadcastId}/control`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) toast.error(json.error ?? 'That did not work. Try again.');
+      else
+        toast.success(
+          action === 'pause'
+            ? 'Paused. Nothing more will be sent until you resume.'
+            : action === 'cancel'
+              ? 'Cancelled.'
+              : 'Sending again in the background.'
+        );
+    } catch {
+      toast.error('Could not reach the server. Check your connection and try again.');
+    }
+    setControlBusy(false);
+    fetchData();
+  }
+
   async function handleRetry() {
     setConfirmRetry(false);
+    setControlBusy(true);
     try {
-      const { retried, failed } = await retryFailed(broadcastId, retryHeaderUrl || undefined);
-      if (retried === 0) toast.info('Nobody to retry.');
-      else if (failed === 0) toast.success(`Re-sent to all ${retried.toLocaleString('en-IN')}.`);
-      else if (failed === retried) toast.error(`None of the ${retried.toLocaleString('en-IN')} could be re-sent. See the reasons below.`);
-      else toast.warning(`Re-sent to ${(retried - failed).toLocaleString('en-IN')} of ${retried.toLocaleString('en-IN')}. ${failed.toLocaleString('en-IN')} still failed.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Retry failed.');
+      // A new image for a message that had none saved is attached before re-queuing.
+      if (retryHeaderUrl) {
+        await createClient().from('broadcasts').update({ header_media_url: retryHeaderUrl }).eq('id', broadcastId);
+      }
+      const res = await fetch(`/api/whatsapp/broadcasts/${broadcastId}/control`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'retry-failed' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) toast.error(json.error ?? 'Retry did not start.');
+      else if (!json.retried) toast.info('Nobody to retry.');
+      else toast.success(`${Number(json.retried).toLocaleString('en-IN')} people queued. They are being sent in the background.`);
+    } catch {
+      toast.error('Could not reach the server. Check your connection and try again.');
     }
+    setControlBusy(false);
     fetchData();
   }
 
@@ -383,12 +421,17 @@ export default function BroadcastDetailPage() {
   );
   // eslint-disable-next-line react-hooks/purity -- a one-off staleness check at render time
   const now = Date.now();
+  // Sent by the server (carries on with every browser closed).
+  const bg = !!broadcast.background;
+  const serverSending = bg && broadcast.status === 'sending';
+  const serverIdleMs = now - Date.parse(broadcast.last_run_at ?? broadcast.created_at);
   // A send is running if a message went out in the last 5 minutes, or this browser
   // wrote a heartbeat in the last 2 (covers a retry where every message fails).
   const lastBeat = readSendBeat(broadcastId);
   const activelySending =
-    broadcast.status === 'sending' && (now - lastActivity < 5 * 60_000 || now - lastBeat < 2 * 60_000);
-  const stoppedSending = broadcast.status === 'sending' && !activelySending;
+    serverSending ||
+    (!bg && broadcast.status === 'sending' && (now - lastActivity < 5 * 60_000 || now - lastBeat < 2 * 60_000));
+  const stoppedSending = !bg && broadcast.status === 'sending' && !activelySending;
   const doneSoFar = recipients.filter((r) => r.status !== 'pending').length;
   const agoText = (ms: number) => {
     const m = Math.max(0, Math.round(ms / 60_000));
@@ -511,7 +554,85 @@ export default function BroadcastDetailPage() {
         />
       </div>
 
-      {(retrying || activelySending) && (
+      {bg && ['sending', 'queued', 'paused', 'cancelled'].includes(broadcast.status) && (
+        <section role="status" aria-live="polite" className="rounded-xl border border-info/30 bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                {broadcast.status === 'sending' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {broadcast.status === 'sending' && 'Sending in the background'}
+                {broadcast.status === 'queued' && 'Waiting for the next batch'}
+                {broadcast.status === 'paused' && 'Paused'}
+                {broadcast.status === 'cancelled' && 'Cancelled'}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {doneSoFar.toLocaleString('en-IN')} of {broadcast.total_recipients.toLocaleString('en-IN')} people tried so far
+                {' · '}
+                {(broadcast.sent_count ?? 0).toLocaleString('en-IN')} reached, {failedTotal.toLocaleString('en-IN')} failed,{' '}
+                {pendingTotal.toLocaleString('en-IN')} still to go.
+              </p>
+              <div className="mt-2 h-1.5 w-full rounded-full bg-muted" aria-hidden>
+                <div
+                  className="h-1.5 rounded-full bg-foreground transition-all duration-500"
+                  style={{ width: `${broadcast.total_recipients ? Math.round((doneSoFar / broadcast.total_recipients) * 100) : 0}%` }}
+                />
+              </div>
+              {broadcast.status === 'sending' && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  You can close this page, lock your phone or quit the browser. The server keeps sending. Reopen this page any time
+                  to see how far it has got.
+                  {broadcast.last_run_at ? ` Last activity ${agoText(serverIdleMs)}.` : ' Starting up…'}
+                </p>
+              )}
+              {serverSending && serverIdleMs > 4 * 60_000 && (
+                <p role="alert" className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+                  Nothing has been sent for {agoText(serverIdleMs).replace(' ago', '')}. The background sender may not be running. Check
+                  that the every-minute job is set up (see the setup notes), or press Pause and try again.
+                </p>
+              )}
+              {broadcast.status === 'queued' && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {broadcast.next_batch_at
+                    ? `The next batch goes out automatically around ${new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(broadcast.next_batch_at))} IST. You do not need to do anything.`
+                    : 'Waiting for sending allowance. It goes out automatically.'}
+                </p>
+              )}
+              {broadcast.status === 'paused' && broadcast.pause_reason && (
+                <p className="mt-2 text-sm text-foreground">{broadcast.pause_reason}</p>
+              )}
+              {broadcast.status === 'cancelled' && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Stopped. The {pendingTotal.toLocaleString('en-IN')} people not yet reached did not receive it.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(broadcast.status === 'sending' || broadcast.status === 'queued') && (
+                <Button variant="outline" size="sm" disabled={controlBusy} onClick={() => runControl('pause')}>
+                  Pause
+                </Button>
+              )}
+              {broadcast.status === 'queued' && (
+                <Button variant="outline" size="sm" disabled={controlBusy} onClick={() => runControl('send-now')}>
+                  Send next batch now
+                </Button>
+              )}
+              {broadcast.status === 'paused' && (
+                <Button size="sm" disabled={controlBusy} onClick={() => runControl('resume')}>
+                  Resume
+                </Button>
+              )}
+              {['sending', 'queued', 'paused'].includes(broadcast.status) && (
+                <Button variant="outline" size="sm" disabled={controlBusy} onClick={() => setConfirmCancel(true)}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!bg && (retrying || activelySending) && (
         <section role="status" aria-live="polite" className="rounded-xl border border-info/30 bg-card p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -550,7 +671,7 @@ export default function BroadcastDetailPage() {
         </section>
       )}
 
-      {(pendingTotal > 0 && broadcast.status === 'queued') && (
+      {(pendingTotal > 0 && broadcast.status === 'queued' && !bg) && (
         <section aria-labelledby="queued-heading" className="mb-4 rounded-xl border border-info/30 bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -582,7 +703,7 @@ export default function BroadcastDetailPage() {
                 {(retrying || activelySending) && ' Retry is locked while a send is running (see above).'}
               </p>
             </div>
-            <Button variant="outline" onClick={() => setConfirmRetry(true)} disabled={retrying || activelySending || (failureGroups.some((g) => g.reason.key === 'missing-header-image') && !broadcast.header_media_url && !retryHeaderUrl)}>
+            <Button variant="outline" onClick={() => setConfirmRetry(true)} disabled={retrying || controlBusy || activelySending || (failureGroups.some((g) => g.reason.key === 'missing-header-image') && !broadcast.header_media_url && !retryHeaderUrl)}>
               {retrying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
               {retrying
                 ? totalToSend
@@ -614,6 +735,17 @@ export default function BroadcastDetailPage() {
               </li>
             ))}
           </ul>
+          <ConfirmDialog
+            open={confirmCancel}
+            onOpenChange={setConfirmCancel}
+            title="Cancel this broadcast?"
+            description="Sending stops now. People who have not been messaged yet will not receive it. Messages already sent cannot be recalled."
+            confirmLabel="Cancel broadcast"
+            onConfirm={() => {
+              setConfirmCancel(false);
+              runControl('cancel');
+            }}
+          />
           <ConfirmDialog
             open={confirmRetry}
             onOpenChange={setConfirmRetry}

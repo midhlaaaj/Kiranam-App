@@ -651,6 +651,8 @@
       "sending": "Sending",
       "sent": "Sent",
       "queued": "Queued",
+      "paused": "Paused",
+      "cancelled": "Cancelled",
       "failed": "Failed",
       "pending": "Pending",
       "delivered": "Delivered",

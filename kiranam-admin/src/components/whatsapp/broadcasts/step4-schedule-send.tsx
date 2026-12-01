@@ -114,14 +114,15 @@ export function Step4ScheduleSend({
   }, [audience.tagIds, audience.excludeTagIds]);
 
   // A send runs from this tab — closing it mid-way would stop it.
+  // (Not for background sends, which the server carries on.)
   useEffect(() => {
-    if (!isProcessing) return;
+    if (!isProcessing || sendOptions.background) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [isProcessing]);
+  }, [isProcessing, sendOptions.background]);
 
   const audienceDescription =
     audience.type === 'all'
@@ -203,6 +204,23 @@ export function Step4ScheduleSend({
 
         <li className="space-y-3 rounded-lg border border-border bg-card shadow-elevation-md p-4">
           <p className="text-sm font-medium text-foreground">3. How it is sent</p>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={!!sendOptions.background}
+              onChange={(e) => onSendOptionsChange({ ...sendOptions, background: e.target.checked })}
+              disabled={isProcessing}
+            />
+            <span>
+              <span className="block text-sm text-foreground">Send in the background</span>
+              <span className="block text-xs text-muted-foreground">
+                The server does the sending, so it carries on if you close this page, lock your phone or quit the browser. Open the
+                broadcast any time to see how many people it has reached. You can pause or cancel it there.
+              </span>
+            </span>
+          </label>
 
           <label className="flex cursor-pointer items-start gap-3">
             <input
@@ -362,7 +380,9 @@ export function Step4ScheduleSend({
         title={batchSize && batchCount && batchCount > 1 ? `Start sending in ${batchCount} batches?` : `Send to ${recipients?.toLocaleString('en-IN') ?? '…'} people now?`}
         description={`“${template.name}” goes out on WhatsApp immediately. It can’t be unsent.`}
         consequences={[
-          'Keep this tab open until sending finishes',
+          ...(sendOptions.background
+            ? ['Sends in the background: you can close this page once it starts']
+            : ['Keep this tab open until sending finishes']),
           ...(batchSize && batchCount && batchCount > 1
             ? [`${batchCount} batches of up to ${batchSize.toLocaleString('en-IN')}: the first goes now, the rest one a day`]
             : []),

@@ -623,6 +623,8 @@
       "sending": "전송 중",
       "sent": "전송됨",
       "queued": "Queued",
+      "paused": "Paused",
+      "cancelled": "Cancelled",
       "failed": "실패",
       "pending": "대기 중",
       "delivered": "전달됨",

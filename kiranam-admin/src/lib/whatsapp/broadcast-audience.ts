@@ -36,6 +36,8 @@ export interface SendOptions {
   engagedFirst?: boolean;
   /** Most people to send to in one go. The rest wait and go out one batch a day. */
   batchSize?: number;
+  /** Let the server do the sending, so it carries on with the browser closed. */
+  background?: boolean;
 }
 
 export interface AudienceBreakdown {
