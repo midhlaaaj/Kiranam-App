@@ -39,7 +39,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { fetchAllRecipients } from '@/lib/whatsapp/broadcast-audience';
 import { failureReason } from '@/lib/whatsapp/meta-errors';
 import { templateDisplayName } from '@/lib/whatsapp/template-display';
-import { useBroadcastSending } from '@/hooks/whatsapp/use-broadcast-sending';
+import { useBroadcastSending, readSendBeat } from '@/hooks/whatsapp/use-broadcast-sending';
 import { HeaderImageUpload } from '@/components/whatsapp/broadcasts/header-image-upload';
 import { toast } from 'sonner';
 import {
@@ -179,6 +179,25 @@ export default function BroadcastDetailPage() {
   const { retryFailed, sendRemaining, isProcessing: retrying, sentSoFar, totalToSend } = useBroadcastSending();
   const [confirmRetry, setConfirmRetry] = useState(false);
   const [retryHeaderUrl, setRetryHeaderUrl] = useState('');
+
+  // A send or retry runs from this tab: block in-app links and warn on close while it runs.
+  useEffect(() => {
+    if (!retrying) return;
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as HTMLElement | null)?.closest('a[href]');
+      if (!link) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toast.warning('Sending is in progress. Stay on this page until it finishes.');
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [retrying]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -363,7 +382,18 @@ export default function BroadcastDetailPage() {
     Date.parse(broadcast.created_at)
   );
   // eslint-disable-next-line react-hooks/purity -- a one-off staleness check at render time
-  const activelySending = broadcast.status === 'sending' && Date.now() - lastActivity < 10 * 60_000;
+  const now = Date.now();
+  // A send is running if a message went out in the last 5 minutes, or this browser
+  // wrote a heartbeat in the last 2 (covers a retry where every message fails).
+  const lastBeat = readSendBeat(broadcastId);
+  const activelySending =
+    broadcast.status === 'sending' && (now - lastActivity < 5 * 60_000 || now - lastBeat < 2 * 60_000);
+  const stoppedSending = broadcast.status === 'sending' && !activelySending;
+  const doneSoFar = recipients.filter((r) => r.status !== 'pending').length;
+  const agoText = (ms: number) => {
+    const m = Math.max(0, Math.round(ms / 60_000));
+    return m < 1 ? 'less than a minute ago' : m === 1 ? '1 minute ago' : m < 120 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`;
+  };
 
   const funnelSteps: FunnelStep[] = [
     { label: t('stats.sent'), value: broadcast.sent_count, color: 'bg-foreground/25' },
@@ -481,6 +511,45 @@ export default function BroadcastDetailPage() {
         />
       </div>
 
+      {(retrying || activelySending) && (
+        <section role="status" aria-live="polite" className="rounded-xl border border-info/30 bg-card p-4">
+          <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {retrying
+              ? totalToSend
+                ? `Sending… ${sentSoFar.toLocaleString('en-IN')} of ${totalToSend.toLocaleString('en-IN')} done`
+                : 'Getting ready to send…'
+              : 'A send is in progress'}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {retrying
+              ? 'Stay on this page until it finishes. Leaving or closing the tab stops it.'
+              : `${doneSoFar.toLocaleString('en-IN')} of ${broadcast.total_recipients.toLocaleString('en-IN')} people have been tried so far. The last message went out ${agoText(now - lastActivity)}. This page updates by itself.`}
+          </p>
+          {!retrying && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Retry and Delete are locked while this runs, so nobody gets the message twice. If nothing is sent for a few minutes, it counts
+              as stopped and they unlock.
+            </p>
+          )}
+        </section>
+      )}
+
+      {stoppedSending && (
+        <section role="status" className="rounded-xl border border-warning/40 bg-card p-4">
+          <p className="text-sm font-semibold text-foreground">This send stopped before it finished</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            It usually happens when the tab is closed or the computer sleeps.{' '}
+            {pendingTotal > 0
+              ? `${pendingTotal.toLocaleString('en-IN')} people were never tried. `
+              : ''}
+            {failedTotal > 0
+              ? `${failedTotal.toLocaleString('en-IN')} messages failed. “Retry failed” sends only to those; nobody who already received it gets it again.`
+              : ''}
+          </p>
+        </section>
+      )}
+
       {(pendingTotal > 0 && broadcast.status === 'queued') && (
         <section aria-labelledby="queued-heading" className="mb-4 rounded-xl border border-info/30 bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -508,7 +577,10 @@ export default function BroadcastDetailPage() {
               <h2 id="failures-heading" className="text-sm font-semibold text-foreground">
                 {failedTotal.toLocaleString('en-IN')} {failedTotal === 1 ? 'person' : 'people'} didn’t get this
               </h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">Grouped by reason. Retrying only re-sends to these people.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Grouped by reason. Retrying only re-sends to these people.
+                {(retrying || activelySending) && ' Retry is locked while a send is running (see above).'}
+              </p>
             </div>
             <Button variant="outline" onClick={() => setConfirmRetry(true)} disabled={retrying || activelySending || (failureGroups.some((g) => g.reason.key === 'missing-header-image') && !broadcast.header_media_url && !retryHeaderUrl)}>
               {retrying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}

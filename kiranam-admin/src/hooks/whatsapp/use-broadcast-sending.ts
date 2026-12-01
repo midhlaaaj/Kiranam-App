@@ -72,6 +72,34 @@ const SEND_BATCH_DELAY_MS = 1000;
 /** `broadcast_recipients` inserts are independent of the send rate. */
 const INSERT_BATCH_SIZE = 200;
 
+/**
+ * A send runs inside this browser tab. While it runs it writes a heartbeat the
+ * broadcast page reads, so after you leave and come back it can still say
+ * "sending in progress" instead of showing a silently greyed-out button.
+ */
+const beatKey = (broadcastId: string) => `wa-send-beat:${broadcastId}`;
+export function readSendBeat(broadcastId: string): number {
+  try {
+    return Number(localStorage.getItem(beatKey(broadcastId))) || 0;
+  } catch {
+    return 0;
+  }
+}
+function beat(broadcastId: string) {
+  try {
+    localStorage.setItem(beatKey(broadcastId), String(Date.now()));
+  } catch {
+    /* storage unavailable: the banner just falls back to the last-sent time */
+  }
+}
+function clearBeat(broadcastId: string) {
+  try {
+    localStorage.removeItem(beatKey(broadcastId));
+  } catch {
+    /* ignore */
+  }
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -495,8 +523,10 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         onProgress: (done) => {
           setProgress(30 + Math.round((done / totalRecipients) * 60));
           setSentSoFar(done);
+          beat(broadcast.id);
         },
       });
+      clearBeat(broadcast.id);
 
       // ── Step 5: Finalize status ───────────────────────────────────
       // Aggregate counts are maintained by the DB trigger (migration
@@ -543,14 +573,19 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       setTotalToSend(failed.length);
 
       await supabase.from('broadcasts').update({ status: 'sending' }).eq('id', broadcastId);
+      beat(broadcastId);
       const failedAgain = await sendToRecipients(supabase, failed, {
         templateName: broadcast.template_name,
         templateLanguage: broadcast.template_language ?? 'en_US',
         headerType: (template as MessageTemplate | null)?.header_type,
         headerMediaUrl: headerUrl,
         variables: (broadcast.template_variables ?? {}) as Record<string, VariableMapping>,
-        onProgress: setSentSoFar,
+        onProgress: (done) => {
+          setSentSoFar(done);
+          beat(broadcastId);
+        },
       });
+      clearBeat(broadcastId);
       const { count: stillPending } = await supabase
         .from('broadcast_recipients')
         .select('id', { count: 'exact', head: true })
@@ -601,14 +636,19 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       setTotalToSend(toSend.length);
 
       await supabase.from('broadcasts').update({ status: 'sending' }).eq('id', broadcastId);
+      beat(broadcastId);
       const failed = await sendToRecipients(supabase, toSend, {
         templateName: broadcast.template_name,
         templateLanguage: broadcast.template_language ?? 'en_US',
         headerType: (template as MessageTemplate | null)?.header_type,
         headerMediaUrl: headerUrl,
         variables: (broadcast.template_variables ?? {}) as Record<string, VariableMapping>,
-        onProgress: setSentSoFar,
+        onProgress: (done) => {
+          setSentSoFar(done);
+          beat(broadcastId);
+        },
       });
+      clearBeat(broadcastId);
       const { count: reached } = await supabase
         .from('broadcast_recipients')
         .select('id', { count: 'exact', head: true })
