@@ -6,6 +6,8 @@ import { isMessageTemplate } from '@/lib/whatsapp/whatsapp/template-row-guard';
 import { fetchKiranamDetails, needsKiranamDetails } from '@/lib/whatsapp/broadcast-fields';
 import { fetchCustomValueIndex, resolveVariables, type VariableMapping } from '@/lib/whatsapp/broadcast-variables';
 import {
+  batchSizeOf,
+  capBatch,
   getOtpRecipientsLast24h,
   getSendLimits,
   planSend,
@@ -73,6 +75,8 @@ export async function resumeQueuedBroadcasts(): Promise<ResumeResult[]> {
           .select('id, contact:contacts(*)')
           .eq('broadcast_id', broadcast.id)
           .eq('status', 'pending')
+          // Send order (created_at rises per person), then id for a stable page boundary.
+          .order('created_at')
           .order('id')
           .range(from, from + 999);
         pending.push(...((data ?? []) as unknown as PendingRecipient[]));
@@ -84,7 +88,8 @@ export async function resumeQueuedBroadcasts(): Promise<ResumeResult[]> {
       }
 
       const allowance = remainingAllowance(limits, messaged, await getOtpRecipientsLast24h(supabase));
-      const { now: toSend, later: waiting } = planSend(pending, messaged, allowance);
+      // One batch per run (the cron runs once a day) when the broadcast was set up in batches.
+      const { now: toSend, later: waiting } = capBatch(planSend(pending, messaged, allowance), batchSizeOf(broadcast));
       if (toSend.length === 0) break; // no allowance left for this account today
 
       const { data: rawTemplate } = await supabase

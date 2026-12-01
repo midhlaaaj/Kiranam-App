@@ -10,7 +10,7 @@ import { Button } from '@/components/whatsapp/ui/button';
 import { Input } from '@/components/whatsapp/ui/input';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { TemplatePreview, fillPlaceholders } from '@/components/whatsapp/template-preview';
-import type { AudienceConfig } from '@/lib/whatsapp/broadcast-audience';
+import type { AudienceConfig, SendOptions } from '@/lib/whatsapp/broadcast-audience';
 import type { VariableMapping } from '@/hooks/whatsapp/use-broadcast-sending';
 import { AudienceSummary, audienceKey } from './audience-summary';
 import { languageName } from '@/lib/whatsapp/language-names';
@@ -22,6 +22,8 @@ interface Step4Props {
   audience: AudienceConfig;
   variables: Record<string, VariableMapping>;
   headerMediaUrl?: string;
+  sendOptions: SendOptions;
+  onSendOptionsChange: (options: SendOptions) => void;
   onSend: () => void;
   onBack: () => void;
   isProcessing: boolean;
@@ -69,6 +71,8 @@ export function Step4ScheduleSend({
   audience,
   variables,
   headerMediaUrl,
+  sendOptions,
+  onSendOptionsChange,
   onSend,
   onBack,
   isProcessing,
@@ -134,6 +138,8 @@ export function Step4ScheduleSend({
   const fmt = (n: number, currency: string) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: n < 100 ? 2 : 0 }).format(n);
 
+  const batchSize = sendOptions.batchSize && sendOptions.batchSize > 0 ? sendOptions.batchSize : null;
+  const batchCount = batchSize && recipients ? Math.ceil(recipients / batchSize) : null;
   const canSend = !!name.trim() && recipients !== null && recipients > 0 && !isProcessing;
 
   return (
@@ -195,8 +201,107 @@ export function Step4ScheduleSend({
           )}
         </li>
 
+        <li className="space-y-3 rounded-lg border border-border bg-card shadow-elevation-md p-4">
+          <p className="text-sm font-medium text-foreground">3. How it is sent</p>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={!!sendOptions.engagedFirst}
+              onChange={(e) => onSendOptionsChange({ ...sendOptions, engagedFirst: e.target.checked || undefined })}
+              disabled={isProcessing}
+            />
+            <span>
+              <span className="block text-sm text-foreground">Send people who engage first</span>
+              <span className="block text-xs text-muted-foreground">
+                People who replied to or read earlier broadcasts go first, so the first batch reaches the most responsive part of
+                your list. Everyone else follows.
+              </span>
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={!!batchSize}
+              onChange={(e) =>
+                onSendOptionsChange({
+                  ...sendOptions,
+                  batchSize: e.target.checked ? Math.max(1, Math.ceil((recipients ?? 1000) / 3)) : undefined,
+                })
+              }
+              disabled={isProcessing || recipients === null}
+            />
+            <span>
+              <span className="block text-sm text-foreground">Send in batches</span>
+              <span className="block text-xs text-muted-foreground">
+                The first batch goes out now. The rest wait and go out one batch a day, which keeps each day small and protects your
+                number’s quality rating.
+              </span>
+            </span>
+          </label>
+
+          {batchSize && recipients ? (
+            <div className="space-y-2 pl-7">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">Split into</span>
+                {[2, 3, 4, 6].map((parts) => (
+                  <button
+                    key={parts}
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => onSendOptionsChange({ ...sendOptions, batchSize: Math.max(1, Math.ceil(recipients / parts)) })}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                      batchCount === parts ? 'border-foreground bg-foreground text-background' : 'border-border text-foreground'
+                    }`}
+                  >
+                    {parts} batches
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="batch-size" className="text-xs text-muted-foreground">
+                  People per batch
+                </label>
+                <Input
+                  id="batch-size"
+                  type="number"
+                  min={1}
+                  max={recipients}
+                  value={batchSize}
+                  disabled={isProcessing}
+                  onChange={(e) => {
+                    const n = Math.floor(Number(e.target.value));
+                    onSendOptionsChange({ ...sendOptions, batchSize: Number.isFinite(n) && n > 0 ? Math.min(n, recipients) : 1 });
+                  }}
+                  className="h-8 w-28"
+                />
+              </div>
+              <p role="status" className="text-xs text-foreground">
+                {batchCount === 1
+                  ? 'Everyone fits in one batch, so this sends all at once.'
+                  : `${batchCount} batches of up to ${batchSize.toLocaleString('en-IN')} people: the first goes out now, then one batch a day (around 9:30 am IST).`}
+              </p>
+              {batchCount !== null && batchCount > 1 && allowance && !allowance.autoResume && (
+                <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+                  “Continue automatically” is off, so the later batches won’t go out by themselves. Switch it on in Sending limits, or
+                  press “Send remaining” on the broadcast each day.
+                </p>
+              )}
+              {allowance && allowance.remaining !== null && batchSize > allowance.remaining && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  Today’s daily limit leaves room for about {allowance.remaining.toLocaleString('en-IN')} people, so the first batch
+                  will be smaller than this.
+                </p>
+              )}
+            </div>
+          ) : null}
+        </li>
+
         <li className="rounded-lg border border-border bg-card shadow-elevation-md p-4">
-          <p className="text-sm font-medium text-foreground">3. Estimated cost</p>
+          <p className="text-sm font-medium text-foreground">4. Estimated cost</p>
           <p className="mt-1 text-sm text-foreground">
             {rate === null || recipients === null ? (
               <SkeletonRegion label="Estimating the cost" className="inline-block">
@@ -254,10 +359,13 @@ export function Step4ScheduleSend({
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={`Send to ${recipients?.toLocaleString('en-IN') ?? '…'} people now?`}
+        title={batchSize && batchCount && batchCount > 1 ? `Start sending in ${batchCount} batches?` : `Send to ${recipients?.toLocaleString('en-IN') ?? '…'} people now?`}
         description={`“${template.name}” goes out on WhatsApp immediately. It can’t be unsent.`}
         consequences={[
           'Keep this tab open until sending finishes',
+          ...(batchSize && batchCount && batchCount > 1
+            ? [`${batchCount} batches of up to ${batchSize.toLocaleString('en-IN')}: the first goes now, the rest one a day`]
+            : []),
           ...(rate && rate !== 'unavailable' && recipients
             ? [`Cost roughly ${fmt(rate.perMessage * recipients, rate.currency)}, billed by Meta`]
             : []),

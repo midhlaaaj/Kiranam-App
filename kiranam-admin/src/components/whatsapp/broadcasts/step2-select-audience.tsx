@@ -433,6 +433,22 @@ export function Step2SelectAudience({ audience, onUpdate, onNext, onBack }: Step
         )}
       </fieldset>
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card shadow-elevation-md p-4">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4"
+          checked={!!audience.excludeUndeliverable}
+          onChange={(e) => onUpdate({ ...audience, excludeUndeliverable: e.target.checked || undefined })}
+        />
+        <span>
+          <span className="block text-sm font-medium text-foreground">Leave out numbers that couldn’t be delivered before</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Skips people whose earlier broadcast came back “undeliverable” (not on WhatsApp, for example) and who have never received
+            anything since. The count below shows how many are removed.
+          </span>
+        </span>
+      </label>
+
       <AudienceSummary audience={audience} />
 
       <div className="flex items-center justify-between border-t border-border pt-4">

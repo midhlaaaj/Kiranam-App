@@ -5,12 +5,17 @@ import { createClient } from '@/lib/whatsapp/supabase/client';
 import { useAuth } from '@/hooks/whatsapp/use-auth';
 import { Contact, MessageTemplate } from '@/types/whatsapp';
 import {
+  engagementScores,
   fetchAllRecipients,
   resolveAudience as resolveAudienceShared,
+  sortByEngagement,
   type AudienceConfig,
+  type SendOptions,
 } from '@/lib/whatsapp/broadcast-audience';
 import { fetchKiranamDetails, needsKiranamDetails } from '@/lib/whatsapp/broadcast-fields';
 import {
+  batchSizeOf,
+  capBatch,
   getOtpRecipientsLast24h,
   getSendLimits,
   planSend,
@@ -25,7 +30,7 @@ import {
 
 export type { VariableMapping } from '@/lib/whatsapp/broadcast-variables';
 
-export type { AudienceConfig, CustomFieldFilter, CustomFieldOperator } from '@/lib/whatsapp/broadcast-audience';
+export type { AudienceConfig, CustomFieldFilter, CustomFieldOperator, SendOptions } from '@/lib/whatsapp/broadcast-audience';
 
 
 interface BroadcastPayload {
@@ -40,6 +45,8 @@ interface BroadcastPayload {
    * falls back to the template's stored URL only when this is empty.
    */
   headerMediaUrl?: string;
+  /** Batch size and "engaged people first" for this send. */
+  sendOptions?: SendOptions;
 }
 
 interface UseBroadcastSendingReturn {
@@ -301,7 +308,6 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
     const { data: existing, error: lookupErr } = await supabase
       .from('contacts')
       .select('*')
-      .eq('user_id', user.id)
       .in('phone', phones);
     if (lookupErr) {
       throw new Error(`Failed to look up CSV contacts: ${lookupErr.message}`);
@@ -371,11 +377,18 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
 
       // ── Step 1: Resolve audience contacts ─────────────────────────
       setProgress(5);
-      const contacts = await resolveAudience(payload.audience);
+      let contacts = await resolveAudience(payload.audience);
 
       if (contacts.length === 0) {
         throw new Error('No contacts found for this audience.');
       }
+
+      // People who read or replied to earlier broadcasts go first, so the first
+      // batch reaches the most responsive part of the list.
+      if (payload.sendOptions?.engagedFirst) {
+        contacts = sortByEngagement(contacts, await engagementScores(supabase));
+      }
+      const batchSize = payload.sendOptions?.batchSize && payload.sendOptions.batchSize > 0 ? Math.floor(payload.sendOptions.batchSize) : undefined;
 
       // ── Step 2: Create broadcast row ──────────────────────────────
       setProgress(10);
@@ -395,6 +408,9 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             contactIds: payload.audience.contactIds,
             customField: payload.audience.customField,
             excludeTagIds: payload.audience.excludeTagIds,
+            excludeUndeliverable: payload.audience.excludeUndeliverable,
+            engagedFirst: payload.sendOptions?.engagedFirst,
+            batchSize,
           },
           status: 'sending',
           total_recipients: contacts.length,
@@ -415,10 +431,13 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
 
       // ── Step 3: Insert recipient rows ─────────────────────────────
       setProgress(20);
-      const recipientRows = contacts.map((contact) => ({
+      // created_at rises by 1 ms per person: that is the send order (fetchAllRecipients sorts by it).
+      const queuedAt = Date.now();
+      const recipientRows = contacts.map((contact, index) => ({
         broadcast_id: broadcast.id,
         contact_id: contact.id,
         status: 'pending' as const,
+        created_at: new Date(queuedAt + index).toISOString(),
       }));
 
       for (let i = 0; i < recipientRows.length; i += INSERT_BATCH_SIZE) {
@@ -460,10 +479,9 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       const limits = await getSendLimits(supabase, accountId);
       const alreadyMessaged = limits ? await recentlyMessagedContactIds(supabase, accountId) : new Set<string>();
       const otpRecipients = limits ? await getOtpRecipientsLast24h(supabase) : 0;
-      const { now: toSend, later: waiting } = planSend(
-        recipients,
-        alreadyMessaged,
-        remainingAllowance(limits, alreadyMessaged, otpRecipients),
+      const { now: toSend, later: waiting } = capBatch(
+        planSend(recipients, alreadyMessaged, remainingAllowance(limits, alreadyMessaged, otpRecipients)),
+        batchSize,
       );
       setTotalToSend(toSend.length);
 
@@ -573,10 +591,9 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       const limits = await getSendLimits(supabase, accountId);
       const alreadyMessaged = limits ? await recentlyMessagedContactIds(supabase, accountId) : new Set<string>();
       const otpRecipients = limits ? await getOtpRecipientsLast24h(supabase) : 0;
-      const { now: toSend, later: waiting } = planSend(
-        pending,
-        alreadyMessaged,
-        remainingAllowance(limits, alreadyMessaged, otpRecipients),
+      const { now: toSend, later: waiting } = capBatch(
+        planSend(pending, alreadyMessaged, remainingAllowance(limits, alreadyMessaged, otpRecipients)),
+        batchSizeOf(broadcast),
       );
       if (toSend.length === 0) {
         throw new Error('No sending allowance is free right now. Allowance returns as messages from the last 24 hours age out.');

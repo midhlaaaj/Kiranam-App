@@ -356,6 +356,14 @@ export default function BroadcastDetailPage() {
   }
 
   const status = getBroadcastStatus(broadcast.status);
+  // "Sending" with nothing sent for 10+ minutes means the send stopped (tab closed,
+  // laptop asleep), so only a send that is really running blocks Retry and Delete.
+  const lastActivity = recipients.reduce(
+    (latest, r) => (r.sent_at ? Math.max(latest, Date.parse(r.sent_at)) : latest),
+    Date.parse(broadcast.created_at)
+  );
+  // eslint-disable-next-line react-hooks/purity -- a one-off staleness check at render time
+  const activelySending = broadcast.status === 'sending' && Date.now() - lastActivity < 10 * 60_000;
 
   const funnelSteps: FunnelStep[] = [
     { label: t('stats.sent'), value: broadcast.sent_count, color: 'bg-foreground/25' },
@@ -407,9 +415,9 @@ export default function BroadcastDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          disabled={broadcast.status === 'sending' || deleting}
+          disabled={activelySending || deleting}
           onClick={() => setConfirmDelete(true)}
-          title={broadcast.status === 'sending' ? t('cannotDeleteSending') : t('deleteHover')}
+          title={activelySending ? t('cannotDeleteSending') : t('deleteHover')}
           className="border-destructive/40 text-destructive hover:bg-destructive/10"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -502,7 +510,7 @@ export default function BroadcastDetailPage() {
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">Grouped by reason. Retrying only re-sends to these people.</p>
             </div>
-            <Button variant="outline" onClick={() => setConfirmRetry(true)} disabled={retrying || broadcast.status === 'sending' || (failureGroups.some((g) => g.reason.key === 'missing-header-image') && !broadcast.header_media_url && !retryHeaderUrl)}>
+            <Button variant="outline" onClick={() => setConfirmRetry(true)} disabled={retrying || activelySending || (failureGroups.some((g) => g.reason.key === 'missing-header-image') && !broadcast.header_media_url && !retryHeaderUrl)}>
               {retrying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
               {retrying
                 ? totalToSend

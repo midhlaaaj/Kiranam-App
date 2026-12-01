@@ -99,6 +99,12 @@ export function AudienceSummary({
           {breakdown.noConsent > 0 && (
             <p className="text-muted-foreground">− {t('summaryNoConsent', { count: breakdown.noConsent })}</p>
           )}
+          {breakdown.undeliverable > 0 && (
+            <p className="text-muted-foreground">
+              − {breakdown.undeliverable.toLocaleString('en-IN')} number{breakdown.undeliverable === 1 ? '' : 's'} that couldn’t be
+              delivered to before
+            </p>
+          )}
           <p className="flex items-center gap-2 border-t border-border pt-2 font-semibold text-foreground">
             <Users className="h-4 w-4" aria-hidden />
             {t('summaryWillReceive', { count: breakdown.willReceive })}

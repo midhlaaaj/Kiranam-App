@@ -24,6 +24,18 @@ export interface AudienceConfig {
   csvContacts?: { phone: string; name?: string }[];
   /** Contacts carrying any of these tags are subtracted from the result. */
   excludeTagIds?: string[];
+  /** Drop numbers that WhatsApp already reported as undeliverable (error 131026)
+   * in an earlier broadcast and that never received anything since. */
+  excludeUndeliverable?: boolean;
+}
+
+/** How a broadcast is sent (not who gets it). Kept with the broadcast so the
+ * daily resume continues the same way. */
+export interface SendOptions {
+  /** Send people who read or replied to earlier broadcasts first. */
+  engagedFirst?: boolean;
+  /** Most people to send to in one go. The rest wait and go out one batch a day. */
+  batchSize?: number;
 }
 
 export interface AudienceBreakdown {
@@ -35,6 +47,8 @@ export interface AudienceBreakdown {
   paused: number;
   /** Removed because they turned off WhatsApp messages in the Kiranam app. */
   noConsent: number;
+  /** Removed because an earlier broadcast to them was undeliverable. */
+  undeliverable: number;
   /** Final count — exactly who the send goes to. */
   willReceive: number;
 }
@@ -112,6 +126,53 @@ async function pausedContactIds(supabase: Supabase, accountId: string): Promise<
     .eq('name', 'Paused')
     .maybeSingle();
   return pausedTag ? contactIdsWithTags(supabase, [pausedTag.id]) : new Set();
+}
+
+/** People an earlier broadcast reported undeliverable (131026) who have never
+ * been delivered / read / replied to since: safe to leave out. */
+async function undeliverableContactIds(supabase: Supabase): Promise<Set<string>> {
+  const failed = await fetchAllPages<{ contact_id: string }>((from, to) =>
+    supabase
+      .from('broadcast_recipients')
+      .select('contact_id', { count: 'exact' })
+      .eq('status', 'failed')
+      .ilike('error_message', '%131026%')
+      .order('id')
+      .range(from, to)
+  );
+  if (failed.length === 0) return new Set();
+  const reached = await fetchAllPages<{ contact_id: string }>((from, to) =>
+    supabase
+      .from('broadcast_recipients')
+      .select('contact_id', { count: 'exact' })
+      .in('status', ['delivered', 'read', 'replied'])
+      .order('id')
+      .range(from, to)
+  );
+  const ok = new Set(reached.map((r) => r.contact_id));
+  return new Set(failed.map((r) => r.contact_id).filter((id) => !ok.has(id)));
+}
+
+const ENGAGEMENT_WEIGHT: Record<string, number> = { delivered: 1, read: 2, replied: 4 };
+
+/** How much each person has engaged with past broadcasts (reply > read > delivered, summed). */
+export async function engagementScores(supabase: Supabase): Promise<Map<string, number>> {
+  const rows = await fetchAllPages<{ contact_id: string; status: string }>((from, to) =>
+    supabase
+      .from('broadcast_recipients')
+      .select('contact_id, status', { count: 'exact' })
+      .in('status', ['delivered', 'read', 'replied'])
+      .order('id')
+      .range(from, to)
+  );
+  const scores = new Map<string, number>();
+  for (const r of rows) scores.set(r.contact_id, (scores.get(r.contact_id) ?? 0) + (ENGAGEMENT_WEIGHT[r.status] ?? 0));
+  return scores;
+}
+
+/** Most engaged first; people with the same score keep their original order. */
+export function sortByEngagement<T extends { id: string }>(contacts: T[], scores: Map<string, number>): T[] {
+  return [...contacts].sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
 }
 
 async function matchCustomField(supabase: Supabase, filter: CustomFieldFilter): Promise<string[]> {
@@ -204,6 +265,15 @@ export async function resolveAudience(
     paused = before - contacts.length;
   }
 
+  // Numbers an earlier broadcast couldn't deliver to, if the sender asked to drop them.
+  let undeliverable = 0;
+  if (audience.excludeUndeliverable && contacts.length) {
+    const bad = await undeliverableContactIds(supabase);
+    const beforeBad = contacts.length;
+    contacts = contacts.filter((c) => !bad.has(c.id));
+    undeliverable = beforeBad - contacts.length;
+  }
+
   // Kiranam-synced contacts who unticked WhatsApp reminders (migration 027)
   // must never get broadcasts. CRM-only contacts have no consent flag.
   const before = contacts.length;
@@ -213,7 +283,7 @@ export async function resolveAudience(
   return {
     contacts,
     extraCsvRecipients,
-    breakdown: { matched, excludedByTag, paused, noConsent, willReceive: contacts.length + extraCsvRecipients },
+    breakdown: { matched, excludedByTag, paused, noConsent, undeliverable, willReceive: contacts.length + extraCsvRecipients },
   };
 }
 
@@ -224,6 +294,8 @@ export async function fetchAllRecipients<T>(supabase: Supabase, broadcastId: str
       .from('broadcast_recipients')
       .select('*, contact:contacts(*)')
       .eq('broadcast_id', broadcastId)
+      // Send order: rows are saved with rising created_at, so this is the order they were queued in.
+      .order('created_at')
       .order('id')
       .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>
   );

@@ -10,7 +10,7 @@ import { Step1ChooseTemplate } from '@/components/whatsapp/broadcasts/step1-choo
 import { Step2SelectAudience } from '@/components/whatsapp/broadcasts/step2-select-audience';
 import { Step3Personalize } from '@/components/whatsapp/broadcasts/step3-personalize';
 import { Step4ScheduleSend } from '@/components/whatsapp/broadcasts/step4-schedule-send';
-import { useBroadcastSending, type AudienceConfig, type VariableMapping } from '@/hooks/whatsapp/use-broadcast-sending';
+import { useBroadcastSending, type AudienceConfig, type SendOptions, type VariableMapping } from '@/hooks/whatsapp/use-broadcast-sending';
 import { cn } from '@/lib/whatsapp/utils';
 
 const steps = ['template', 'audience', 'personalize', 'send'] as const;
@@ -34,6 +34,7 @@ export default function NewBroadcastPage() {
   const [variables, setVariables] = useState<Record<string, VariableMapping>>({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
+  const [sendOptions, setSendOptions] = useState<SendOptions>({});
 
   // The send runs from this tab: block in-app navigation (sidebar links etc.)
   // while it's in progress. Tab close/refresh is guarded in step 4.
@@ -58,7 +59,7 @@ export default function NewBroadcastPage() {
   async function handleSend() {
     if (!template) return;
     try {
-      const broadcastId = await createAndSendBroadcast({ name: name.trim(), template, audience, variables, headerMediaUrl });
+      const broadcastId = await createAndSendBroadcast({ name: name.trim(), template, audience, variables, headerMediaUrl, sendOptions });
       router.push(`/whatsapp/broadcasts/${broadcastId}`);
     } catch (err) {
       console.error('Broadcast failed:', err);
@@ -151,6 +152,8 @@ export default function NewBroadcastPage() {
             audience={audience}
             variables={variables}
             headerMediaUrl={headerMediaUrl}
+            sendOptions={sendOptions}
+            onSendOptionsChange={setSendOptions}
             onSend={handleSend}
             onBack={() => goTo(2)}
             isProcessing={isProcessing}

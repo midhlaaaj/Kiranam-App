@@ -114,3 +114,20 @@ export function planSend<T extends { contact: { id: string } | null }>(
   }
   return { now, later };
 }
+
+/**
+ * Applies a per-batch cap on top of planSend: only the first `batchSize` people
+ * (in send order) go now; everyone else waits for the next batch. No cap when
+ * batchSize is empty.
+ */
+export function capBatch<T>(plan: { now: T[]; later: T[] }, batchSize?: number | null): { now: T[]; later: T[] } {
+  if (!batchSize || batchSize < 1 || plan.now.length <= batchSize) return plan;
+  return { now: plan.now.slice(0, batchSize), later: [...plan.now.slice(batchSize), ...plan.later] };
+}
+
+/** The batch size saved with a broadcast, if it was set up to send in batches. */
+export function batchSizeOf(broadcast: { audience_filter?: unknown }): number | undefined {
+  const raw = (broadcast.audience_filter as { batchSize?: unknown } | null | undefined)?.batchSize;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : undefined;
+}
