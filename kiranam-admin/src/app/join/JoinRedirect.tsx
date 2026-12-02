@@ -35,6 +35,11 @@ export function JoinRedirect() {
 
   const handleContinue = () => {
     if (platform === "android") {
+      // A tap (user gesture): the Android app reads this link once on first
+      // launch to apply the referral code. Never done on iPhone.
+      if (ref && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(window.location.href).catch(() => {});
+      }
       window.location.href = androidStoreUrl(ref);
     } else {
       // No App Store listing yet → the landing page (on the main domain,

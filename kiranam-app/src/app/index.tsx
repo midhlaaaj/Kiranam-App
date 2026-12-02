@@ -1,12 +1,38 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, ActivityIndicator, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { HcfMark } from '@/components/HcfMark';
 import { supabase } from '@/lib/supabase';
+import { extractReferralCodeFromText, stashPendingReferralCode } from '@/utils/referral';
 import { resolveEntryRoute } from '@/utils/coordinatorRouting';
+
+const CLIPBOARD_CHECKED_KEY = 'kiranam.referralClipboardChecked';
+
+// ANDROID ONLY. The app has no install-referrer integration, so a coordinator's
+// invite reaches a fresh Android install through the clipboard: kiranam.online
+// copies the invite link when the person taps "Get it on Google Play", and this
+// reads it back exactly once per install. Never runs on iPhone (App Store
+// review treats a silent clipboard read as suspicious); iPhone users type the
+// code, which the website shows them.
+async function checkClipboardForReferralCode() {
+  if (Platform.OS !== 'android') return;
+  const alreadyChecked = await AsyncStorage.getItem(CLIPBOARD_CHECKED_KEY);
+  if (alreadyChecked) return;
+  await AsyncStorage.setItem(CLIPBOARD_CHECKED_KEY, '1');
+  try {
+    const hasString = await Clipboard.hasStringAsync();
+    if (!hasString) return;
+    const code = extractReferralCodeFromText(await Clipboard.getStringAsync());
+    if (code) await stashPendingReferralCode(code);
+  } catch {
+    // Best effort only; the person can still type the code at sign-up.
+  }
+}
 
 export default function SplashScreen() {
   const router = useRouter();
@@ -26,6 +52,8 @@ export default function SplashScreen() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
+          // A fresh install is exactly when a pending invite needs picking up.
+          await checkClipboardForReferralCode();
           if (!cancelled) setCheckingSession(false);
           return;
         }

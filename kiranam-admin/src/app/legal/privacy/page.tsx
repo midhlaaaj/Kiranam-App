@@ -38,7 +38,12 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               A referral code, if you were invited by a coordinator — entered
-              by you at sign-up, or carried in the invite link you tapped.
+              by you at sign-up, or carried in the invite link you tapped. On
+              Android only, the first time the app opens after install it
+              checks the clipboard once for a Kiranam invite link that our
+              website copied when you tapped &ldquo;Get it on Google Play&rdquo;;
+              nothing else on the clipboard is read or kept. The iPhone app
+              never reads the clipboard.
             </li>
             <li>
               Coordinator application details: your motivation, availability,

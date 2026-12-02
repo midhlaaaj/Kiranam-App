@@ -5,6 +5,7 @@ import { Inter } from "next/font/google";
 import { ANDROID_STORE_URL, IOS_STORE_URL } from "@/lib/store-links";
 import styles from "./landing.module.css";
 import { StoreLink } from "./StoreLink";
+import { ReferralCode } from "./ReferralCode";
 
 // Served at kiranam.online/ — proxy.ts rewrites the main domain's root here,
 // since / itself is the admin dashboard (on admin.kiranam.online).
@@ -47,6 +48,8 @@ export default function LandingPage() {
           <StoreButton href={ANDROID_STORE_URL} android eyebrow="Get it on" store="Google Play" icon={<GooglePlayIcon />} />
           <StoreButton href={IOS_STORE_URL} eyebrow="Download on the" store="App Store" icon={<AppleIcon />} />
         </div>
+
+        <ReferralCode className={`${styles.meta} mt-6 max-w-sm text-sm`} />
 
         <p className={`${styles.meta} ${styles.rise} ${styles.d4} mt-8 text-sm`}>
           An initiative of Health Care Foundation, Kerala

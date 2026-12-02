@@ -5,9 +5,9 @@ import { androidStoreUrl } from "@/lib/store-links";
 
 // Referral links from the app are kiranam.online/?ref=CODE, so the landing
 // page is where a referral code has to survive an install, same as /join:
-// on Android the Google Play link carries it as an install referrer. On
-// iPhone the person types the code on the sign-up screen (nothing is copied to
-// their clipboard).
+// on Android, tapping the Google Play button copies this page's link, which the
+// Android app reads once on first launch to apply the code. Nothing is copied
+// on iPhone: the page shows the code (ReferralCode) for the person to type.
 const REF_RE = /^[A-Za-z0-9]{4,20}$/;
 
 function readRef(): string | null {
@@ -34,9 +34,16 @@ export function StoreLink({
     setRef(readRef());
   }, []);
 
+  const onClick = () => {
+    if (android && ref && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
+    }
+  };
+
   return (
     <a
       href={android ? androidStoreUrl(ref) : href}
+      onClick={onClick}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
