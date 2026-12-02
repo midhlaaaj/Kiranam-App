@@ -18,7 +18,10 @@
     },
     "production": {
       "autoIncrement": true,
-      "node": "22.13.0"
+      "node": "22.13.0",
+      "ios": {
+        "image": "latest"
+      }
     }
   },
   "submit": {

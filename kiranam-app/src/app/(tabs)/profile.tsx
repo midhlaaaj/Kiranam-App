@@ -1,6 +1,6 @@
 import { useTabBarPadding } from '@/components/AnimatedTabBar';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Switch } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useApp } from '@/context/AppContext';
@@ -30,9 +30,18 @@ export default function ProfileScreen() {
     isCoordinator,
     signOut,
     deleteAccount,
+    whatsappUpdates,
+    setWhatsappUpdates,
     updateProfilePhoto,
   } = useApp();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [updatesBusy, setUpdatesBusy] = useState(false);
+  const handleToggleUpdates = async (on: boolean) => {
+    setUpdatesBusy(true);
+    const { error } = await setWhatsappUpdates(on);
+    setUpdatesBusy(false);
+    if (error) Alert.alert('Could not update', friendlyError(error));
+  };
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [autopayBusy, setAutopayBusy] = useState(false);
   const [pauseBusy, setPauseBusy] = useState(false);
@@ -151,6 +160,26 @@ export default function ProfileScreen() {
               </Text>
             </TouchableOpacity>
           )}
+        </View>
+
+        <Text style={styles.sectionHeader}>Messages</Text>
+        <View style={styles.sectionCard}>
+          <View style={[styles.profileRow, styles.noBorder]}>
+            <View style={styles.rowInfo}>
+              <Text style={styles.updatesTitle}>WhatsApp news and events</Text>
+              <Text style={styles.rowSubtitle}>
+                Campaign news and event invites. Login codes, receipts and reminders are always sent.
+              </Text>
+            </View>
+            <Switch
+              value={whatsappUpdates}
+              onValueChange={handleToggleUpdates}
+              disabled={updatesBusy}
+              trackColor={{ true: '#EC2028', false: '#D8D5D0' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="WhatsApp news and events"
+            />
+          </View>
         </View>
 
         <Text style={styles.sectionHeader}>Personal Information</Text>
@@ -358,6 +387,13 @@ const styles = StyleSheet.create({
   },
   rowInfo: {
     flex: 1,
+  },
+  updatesTitle: {
+    fontFamily: 'Inter-SemiBold',
+    fontWeight: '600',
+    fontSize: 14,
+    color: '#0C0C0D',
+    marginBottom: 3,
   },
   rowSubtitle: {
     fontFamily: 'Inter',

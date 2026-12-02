@@ -109,6 +109,12 @@ export function AudienceSummary({
             <Users className="h-4 w-4" aria-hidden />
             {t('summaryWillReceive', { count: breakdown.willReceive })}
           </p>
+          {breakdown.matched > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {breakdown.willReceive.toLocaleString('en-IN')} of {breakdown.matched.toLocaleString('en-IN')} matching
+              contacts can receive campaign and event messages.
+            </p>
+          )}
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">{t('summaryAlwaysExcluded')}</p>

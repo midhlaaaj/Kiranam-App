@@ -102,6 +102,18 @@ export async function resolvePostAuthRoute(uid: string): Promise<Href> {
   if (rejectedRoute) return rejectedRoute;
 
   if (application?.status === 'pending' || application?.status === 'approved') {
+    // A contributor who applied from their Profile already has a working Home.
+    // They see the "under review" screen once, right after applying, and are not
+    // sent back to it on every launch; approval and rejection still get their own
+    // screens (above). Only someone with no commitment yet (a coordinator-only
+    // applicant) has nowhere else to go and waits on /pending.
+    const { data: commitment, error: commitmentError } = await supabase
+      .from('commitments')
+      .select('id')
+      .eq('contributor_id', uid)
+      .maybeSingle();
+    if (commitmentError) throw new Error(commitmentError.message);
+    if (commitment) return '/(tabs)/home';
     return '/pending';
   }
   return '/(tabs)/home';

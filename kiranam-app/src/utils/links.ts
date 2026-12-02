@@ -3,9 +3,8 @@
 // or the wording here and every share picks it up.
 export const APP_LANDING_URL = 'https://kiranam.online';
 
-// The landing page carries ?ref= through the install (Play install referrer on
-// Android, clipboard on iPhone), so the code reaches sign-up even when the
-// person installs the app first.
+// The landing page carries ?ref= through the install on Android (Play install
+// referrer). On iPhone the person types the code on the sign-up screen.
 export function referralLink(code: string): string {
   return `${APP_LANDING_URL}/?ref=${encodeURIComponent(code)}`;
 }

@@ -12,7 +12,7 @@ import { friendlyError } from '@/utils/errors';
 import { peekPendingReferralCode } from '@/utils/referral';
 import { resolveApprovedCoordinatorRoute } from '@/utils/coordinatorRouting';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Check } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -26,11 +26,10 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [showReferralField, setShowReferralField] = useState(false);
   const [refCode, setRefCode] = useState('');
-  // Required, never pre-ticked: WhatsApp is how Kiranam delivers login codes,
-  // receipts and reminders, so consent is an explicit, affirmative step.
-  const [whatsappConsent, setWhatsappConsent] = useState(false);
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; refCode?: string; terms?: string; whatsapp?: string }>({});
+  // No tick boxes: the notice under the button says what continuing agrees to
+  // (Terms, Privacy Policy and WhatsApp messages, including campaign and event
+  // updates). Updates can be switched off any time in Profile → Messages.
+  const [errors, setErrors] = useState<{ name?: string; refCode?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -40,15 +39,12 @@ export default function RegisterScreen() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase.from('profiles').select('full_name, whatsapp_consent').eq('id', user.id).single();
+      const { data } = await supabase.from('profiles').select('full_name').eq('id', user.id).single();
       if (data?.full_name) setName((current) => current || data.full_name);
-      // Consent already recorded for this account (e.g. collected by the team
-      // offline): show it ticked instead of asking them to find it again.
-      if (data?.whatsapp_consent) setWhatsappConsent(true);
     })();
   }, [claiming]);
 
-  // A code captured from a /join link (or the iOS clipboard fallback) gets
+  // A code captured from a /join link gets
   // redeemed automatically at signup regardless of this field — this just
   // surfaces it so the person can see it was picked up rather than
   // wondering whether they still need to type one in.
@@ -69,14 +65,6 @@ export default function RegisterScreen() {
       setErrors({ name: nameError || undefined, refCode: refCodeError || undefined });
       return;
     }
-    if (!whatsappConsent) {
-      setErrors({ whatsapp: 'WhatsApp consent is required — Kiranam sends your login codes and receipts on WhatsApp.' });
-      return;
-    }
-    if (!agreedToTerms) {
-      setErrors({ terms: 'Please accept the Terms & Conditions and Privacy Policy to continue.' });
-      return;
-    }
     setSubmitting(true);
     // Always save as 'contributor' here, even when the person picked
     // "coordinator" — that only reflects their *intent* to apply. The real
@@ -93,7 +81,9 @@ export default function RegisterScreen() {
       fullName: name,
       phone,
       role: claiming && role === 'coordinator' ? 'coordinator' : 'contributor',
-      whatsappConsent,
+      whatsappConsent: true,
+      // A claimed (admin-created) account keeps whatever updates choice it has.
+      whatsappUpdatesConsent: claiming ? undefined : true,
       referralCode: claiming ? undefined : refCode,
     });
     setSubmitting(false);
@@ -203,53 +193,6 @@ export default function RegisterScreen() {
           )
         )}
 
-        {/* Consent checkboxes */}
-        <View style={styles.consentGroup}>
-          <TouchableOpacity
-            style={styles.checkboxRow}
-            activeOpacity={0.7}
-            onPress={() => {
-              setWhatsappConsent((prev) => !prev);
-              setErrors((prev) => ({ ...prev, whatsapp: undefined }));
-            }}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: whatsappConsent }}
-          >
-            <View style={[styles.checkbox, whatsappConsent && styles.checkboxChecked]}>
-              {whatsappConsent && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
-            </View>
-            <Text style={styles.checkboxLabel}>
-              I agree to receive login codes, receipts, reminders and updates from Kiranam on WhatsApp. (Required)
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.checkboxRow}
-            activeOpacity={0.7}
-            onPress={() => {
-              setAgreedToTerms((prev) => !prev);
-              setErrors((prev) => ({ ...prev, terms: undefined }));
-            }}
-          >
-            <View style={[styles.checkbox, agreedToTerms && styles.checkboxChecked]}>
-              {agreedToTerms && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
-            </View>
-            <Text style={styles.checkboxLabel}>
-              I agree to the{' '}
-              <Text style={styles.checkboxLink} onPress={() => router.push('/terms')}>
-                Terms &amp; Conditions
-              </Text>{' '}
-              and{' '}
-              <Text style={styles.checkboxLink} onPress={() => router.push('/privacy-policy')}>
-                Privacy Policy
-              </Text>
-              .
-            </Text>
-          </TouchableOpacity>
-        </View>
-        {errors.whatsapp && <Text style={styles.consentError}>{errors.whatsapp}</Text>}
-        {errors.terms && <Text style={styles.consentError}>{errors.terms}</Text>}
-
         {/* Continue CTA */}
         <View style={styles.buttonContainer}>
           <Button
@@ -257,6 +200,21 @@ export default function RegisterScreen() {
             onPress={handleCreateAccount}
             loading={submitting}
           />
+          <Text style={styles.noticeText}>
+            By continuing, you agree to our{' '}
+            <Text style={styles.noticeLink} onPress={() => router.push('/terms')} accessibilityRole="link">
+              Terms &amp; Conditions
+            </Text>
+            ,{' '}
+            <Text style={styles.noticeLink} onPress={() => router.push('/privacy-policy')} accessibilityRole="link">
+              Privacy Policy
+            </Text>{' '}
+            and{' '}
+            <Text style={styles.noticeLink} onPress={() => router.push('/whatsapp-messages')} accessibilityRole="link">
+              WhatsApp messages
+            </Text>
+            .
+          </Text>
         </View>
       </KeyboardAwareScrollView>
       <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
@@ -265,6 +223,20 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  noticeText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#7A756E',
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  noticeLink: {
+    fontFamily: 'Inter-SemiBold',
+    fontWeight: '600',
+    color: '#0C0C0D',
+    textDecorationLine: 'underline',
+  },
   container: {
     flex: 1,
     backgroundColor: '#EEF0F1',

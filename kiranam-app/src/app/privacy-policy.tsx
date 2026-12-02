@@ -61,11 +61,6 @@ export default function PrivacyPolicyScreen() {
           {'•'} Device and technical information: device model, OS version, app
           version, unique installation identifiers, and IP address. We don&apos;t use
           a crash-reporting or analytics SDK.{'\n\n'}
-          {'•'} One-time clipboard read: the first time the app opens after
-          install, it reads the clipboard once to look for a Kiranam referral
-          code so your invite can be applied. Nothing else on the clipboard is
-          kept, and the text is never uploaded unless it is a referral
-          code.{'\n\n'}
           {'•'} A push-notification device token (via Firebase Cloud Messaging and
           Expo&apos;s push service) so we can deliver notifications you haven&apos;t
           opted out of.{'\n\n'}
@@ -81,7 +76,7 @@ export default function PrivacyPolicyScreen() {
           record contributions and issue receipts/acknowledgements; match and
           match coordinators with contributors; send transactional messages
           needed to run the app — including your one-time login code, which we
-          deliver over WhatsApp, and payment confirmations; send contribution reminders, receipts and programme updates via WhatsApp or push/in-app notification — WhatsApp consent is given when you sign up and is required to use the app, because WhatsApp is how we deliver your login code and receipts; detect and prevent
+          deliver over WhatsApp, and payment confirmations; send contribution reminders, receipts and updates about our campaigns and events via WhatsApp or push/in-app notification — you agree to these WhatsApp messages when you sign up, because WhatsApp is how we deliver your login code and receipts; you can switch off campaign and event updates any time in Profile → Messages; detect and prevent
           fraud, abuse, and security incidents; and comply with applicable law.
         </Section>
 
@@ -138,7 +133,7 @@ export default function PrivacyPolicyScreen() {
         <Section title="8. Your rights">
           Subject to applicable law, including the DPDP Act, you can: review and
           correct your profile information at any time from within the app;
-          withdraw consent for anything consent-based (e.g. push notifications) at any time — withdrawing WhatsApp consent means you can no longer use the app, so you would delete your account instead, without affecting processing that
+          withdraw consent for anything consent-based (e.g. push notifications) at any time — you can switch off WhatsApp news and events any time in Profile → Messages; withdrawing consent to login codes and receipts means you can no longer use the app, so you would delete your account instead, without affecting processing that
           already happened; permanently delete your account and associated data
           from Profile → Delete Account, subject to the retention we describe in
           Section 6; and nominate another individual to exercise these rights on

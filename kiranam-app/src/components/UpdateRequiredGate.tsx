@@ -6,6 +6,9 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/Button';
 
 const ANDROID_STORE_FALLBACK = 'https://play.google.com/store/apps/details?id=com.kiranam.app';
+// Until app_config.store_url_ios is filled in, iPhone users get the website,
+// which lists the store links, so the "Update now" button is never missing.
+const IOS_STORE_FALLBACK = 'https://kiranam.online';
 
 /** "1.10.0" > "1.9.2" — numeric, segment by segment. */
 export function isOlderVersion(current: string, minimum: string): boolean {
@@ -38,7 +41,7 @@ export function UpdateRequiredGate({ children }: { children: React.ReactNode }) 
     const minimum = config.min_app_version;
     setStoreUrl(
       (Platform.OS === 'ios' ? config.store_url_ios : config.store_url_android) ||
-        (Platform.OS === 'android' ? ANDROID_STORE_FALLBACK : null),
+        (Platform.OS === 'ios' ? IOS_STORE_FALLBACK : ANDROID_STORE_FALLBACK),
     );
     setBlocked(!!minimum && isOlderVersion(current, minimum));
   }, []);

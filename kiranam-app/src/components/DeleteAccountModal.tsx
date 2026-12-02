@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Alert, Dimensions } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { friendlyError } from '@/utils/errors';
@@ -63,6 +63,11 @@ export function DeleteAccountModal({ visible, onClose, onConfirmed, onDeleted, d
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={handleClose}>
       <View style={styles.backdrop}>
+        {/* The sheet is pinned to the bottom of the screen, so the keyboard used
+            to cover it and the field being typed in. KeyboardStickyView lifts the
+            whole sheet by the keyboard's height (the home-indicator padding is
+            not needed while the keyboard is up, hence the opened offset). */}
+        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
         <View style={styles.sheet}>
           <KeyboardAwareScrollView
             style={styles.sheetScroll}
@@ -104,6 +109,7 @@ export function DeleteAccountModal({ visible, onClose, onConfirmed, onDeleted, d
             </TouchableOpacity>
           </KeyboardAwareScrollView>
         </View>
+        </KeyboardStickyView>
       </View>
     </Modal>
   );

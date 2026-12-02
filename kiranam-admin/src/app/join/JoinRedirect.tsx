@@ -23,18 +23,7 @@ export function JoinRedirect() {
   const [ref] = useState<string | null>(readRefFromUrl);
 
   useEffect(() => {
-    const platform = detectPlatform();
     const appUrl = ref ? `kiranamapp://join?ref=${encodeURIComponent(ref)}` : "kiranamapp://join";
-
-    // Apple gives apps no install-referrer signal, so on iOS the only way a
-    // referral code survives a fresh install is riding along on the
-    // clipboard — the app checks for this exact URL shape once, on first
-    // launch. Writing to the clipboard without a click is unreliable in
-    // some browsers, so this is a best-effort attempt; the button below
-    // (a real user gesture) is the reliable path.
-    if (ref && platform === "ios" && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
-    }
 
     // If Kiranam is already installed, this opens it directly. If not,
     // nothing visibly happens and the page below (with its own store
@@ -45,9 +34,6 @@ export function JoinRedirect() {
   const platform = typeof navigator !== "undefined" ? detectPlatform() : "other";
 
   const handleContinue = () => {
-    if (ref && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
-    }
     if (platform === "android") {
       window.location.href = androidStoreUrl(ref);
     } else {
@@ -62,10 +48,14 @@ export function JoinRedirect() {
       <div className="space-y-2">
         <h1 className="text-2xl font-bold text-kiranam-ink">Opening Kiranam…</h1>
         <p className="text-sm text-kiranam-muted">
-          {ref
-            ? "If the app doesn't open automatically, tap below — your referral code will be applied."
-            : "If the app doesn't open automatically, tap below to get it."}
+          If the app doesn&apos;t open automatically, tap below to get it.
         </p>
+        {ref && (
+          <p className="text-sm text-kiranam-ink">
+            Your referral code is <span className="font-bold tracking-wide">{ref}</span>. If it isn&apos;t filled in
+            for you, enter it on the sign-up screen under &ldquo;Have a referral code?&rdquo;
+          </p>
+        )}
       </div>
       <button
         type="button"

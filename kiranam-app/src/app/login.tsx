@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as Localization from 'expo-localization';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -14,19 +13,18 @@ import { toE164, validatePhoneNumber } from '@/utils/validators';
 import { friendlyError } from '@/utils/errors';
 import { ArrowLeft, ChevronDown } from 'lucide-react-native';
 
-// Default the country picker to the device's own region instead of always
-// showing India — most users then never need to touch it at all.
-const deviceDefaultCountry = () => {
-  const regionCode = Localization.getLocales()[0]?.regionCode;
-  return (regionCode && getCountryByIso2(regionCode)) || getCountryByIso2('IN')!;
-};
+// Always start on India (+91): almost every contributor is Indian, and a phone
+// set to another region (App Review's devices are US) used to open on +1, so an
+// Indian number was rejected until the person found the picker. Anyone abroad
+// changes it with one tap.
+const defaultCountry = () => getCountryByIso2('IN')!;
 
 export default function LoginScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string }>();
   const { setPhone, signInWithPhone } = useApp();
   const [mode, setMode] = useState<'contributor' | 'coordinator'>(params.role === 'coordinator' ? 'coordinator' : 'contributor');
-  const [country, setCountry] = useState(deviceDefaultCountry);
+  const [country, setCountry] = useState(defaultCountry);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState('');

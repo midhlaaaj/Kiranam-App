@@ -111,8 +111,13 @@ interface AppContextType {
     phone: string;
     role: 'contributor' | 'coordinator';
     whatsappConsent?: boolean;
+    whatsappUpdatesConsent?: boolean;
     referralCode?: string;
   }) => Promise<{ error: string | null }>;
+  /** Optional WhatsApp campaign news/events (broadcasts). Login codes,
+   * receipts and reminders are covered by the required consent instead. */
+  whatsappUpdates: boolean;
+  setWhatsappUpdates: (on: boolean) => Promise<{ error: string | null }>;
   updateName: (fullName: string) => Promise<{ error: string | null }>;
   updateEmail: (email: string) => Promise<{ error: string | null }>;
   updateProfilePhoto: (localUri: string) => Promise<{ error: string | null; url?: string }>;
@@ -310,6 +315,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAutopayEnabled, setAutopayEnabledState] = useState(false);
   const [mandateStatus, setMandateStatus] = useState<string | null>(null);
   const [contributionPaused, setContributionPausedState] = useState(false);
+  const [whatsappUpdates, setWhatsappUpdatesState] = useState(true);
   const [nextDueDate, setNextDueDateState] = useState('');
   // Raw ISO next_due_date, kept alongside the formatted display string so
   // payment code can compare it to "today" without re-parsing display text.
@@ -370,6 +376,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAutopayEnabledState(false);
     setMandateStatus(null);
     setContributionPausedState(false);
+    setWhatsappUpdatesState(true);
     setNextDueDateState('');
     setProfileLoading(false);
   }, []);
@@ -561,6 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUserEmail(profile.email || '');
       setUserAvatarUrl(profile.avatar_url || '');
       setPhone(profile.phone ? normalizePhone(profile.phone) : '');
+      setWhatsappUpdatesState(profile.whatsapp_updates_consent !== false);
     }
 
     const { data: application } = await supabase
@@ -788,6 +796,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // its own), which cascades through profiles and every table FK'd to
   // it. Signs out locally afterward since the session is no longer valid.
   const deleteAccount = async () => {
+    // A live UPI/card mandate lives at Razorpay, not in our database, so
+    // deleting the account alone would leave it charging. Cancel it first and
+    // stop if that fails, rather than deleting and leaving the charges running.
+    const liveMandate =
+      isAutopayEnabled || ['created', 'authenticated', 'active', 'pending', 'halted'].includes(mandateStatus ?? '');
+    if (liveMandate) {
+      const { error: cancelError } = await supabase.functions.invoke('cancel-razorpay-subscription', { body: {} });
+      if (cancelError) {
+        const message = await getEdgeFunctionErrorMessage(cancelError);
+        // Nothing to cancel any more (already cancelled at Razorpay) is fine.
+        if (!/no active subscription/i.test(message)) {
+          return { error: `We couldn't stop your autopay, so your account was not deleted. Please try again. (${message})` };
+        }
+      }
+    }
     const { error } = await supabase.rpc('delete_own_account');
     if (error) return { error: error.message };
     await supabase.auth.signOut();
@@ -799,6 +822,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     phone: string;
     role: 'contributor' | 'coordinator';
     whatsappConsent?: boolean;
+    whatsappUpdatesConsent?: boolean;
     referralCode?: string;
   }) => {
     if (!session) return { error: 'Not signed in' };
@@ -820,15 +844,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (error) return { error: error.message };
     setUserName(fields.fullName);
     setPhone(fields.phone);
+    if (fields.whatsappUpdatesConsent !== undefined) {
+      const { error: updatesError } = await supabase
+        .from('profiles')
+        .update({ whatsapp_updates_consent: fields.whatsappUpdatesConsent })
+        .eq('id', session.user.id);
+      if (updatesError) console.error('Failed to save WhatsApp updates choice:', updatesError.message);
+      else setWhatsappUpdatesState(fields.whatsappUpdatesConsent);
+    }
 
     // The only place a contributor gets linked to a coordinator: a valid
-    // referral code typed (or auto-read from a referral link) at signup.
+    // referral code typed (or from a referral link) at signup.
     // redeem_referral_code is SECURITY DEFINER because contributors have no
     // RLS access to read referrals or write contributor_assignments directly.
     // A bad/missing code is silently a no-op — it must never block signup.
     //
-    // A code stashed by a /join deep link (or the iOS clipboard fallback)
-    // takes priority over whatever's typed in the field — that's the
+    // A code stashed by a /join deep link takes priority over whatever's typed in the field — that's the
     // "compulsory" auto-read path, and it should win even if the person
     // also happened to type a different code.
     if (fields.role === 'contributor') {
@@ -1078,6 +1109,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAutopayEnabledState(false);
       setMandateStatus('cancelled');
     }
+    return { error: null };
+  };
+
+  const setWhatsappUpdates = async (on: boolean): Promise<{ error: string | null }> => {
+    if (!session) return { error: 'Not signed in' };
+    const { error } = await supabase.from('profiles').update({ whatsapp_updates_consent: on }).eq('id', session.user.id);
+    if (error) return { error: error.message };
+    setWhatsappUpdatesState(on);
     return { error: null };
   };
 
@@ -1384,6 +1423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       commitmentAmount, setCommitmentAmount,
       isAutopayEnabled, mandateStatus, enableAutopay, disableAutopay,
       contributionPaused, setContributionPaused,
+      whatsappUpdates, setWhatsappUpdates,
       nextDueDate, setNextDueDate,
       isPaidThisCycle,
       campaigns,
