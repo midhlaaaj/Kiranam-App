@@ -272,6 +272,8 @@ export async function POST() {
         .eq('account_id', accountId)
         .eq('name', t.name)
         .eq('language', t.language)
+        .order('updated_at', { ascending: false })
+        .limit(1)
         .maybeSingle()
 
       if (lookupErr) {
