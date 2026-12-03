@@ -1,14 +1,42 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Switch, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useApp } from '@/context/AppContext';
+import { friendlyError } from '@/utils/errors';
 
-// What people agree to on WhatsApp when they sign up. Linked from the notice on
-// the sign-up screen. Keep it in step with the Privacy Policy and with what the
-// admin panel actually sends.
+// What people agree to on WhatsApp. Linked from the sign-up notice (signed out:
+// information only) and from Profile → Messages (signed in: also holds the
+// switch for campaign and event updates). Keep it in step with the Privacy
+// Policy and with what the admin panel actually sends.
 export default function WhatsappMessagesScreen() {
   const router = useRouter();
+  const { isLoggedIn, whatsappUpdates, setWhatsappUpdates } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  const save = async (on: boolean) => {
+    setBusy(true);
+    const { error } = await setWhatsappUpdates(on);
+    setBusy(false);
+    if (error) Alert.alert('Could not update', friendlyError(error));
+  };
+
+  // Turning updates on needs no confirmation; turning them off does.
+  const handleToggle = (on: boolean) => {
+    if (on) {
+      save(true);
+      return;
+    }
+    Alert.alert(
+      'Turn off campaign and event updates?',
+      "You won't get WhatsApp messages about Kiranam campaigns and events. Login codes, payment receipts and payment reminders will still be sent. You can turn updates back on here anytime.",
+      [
+        { text: 'Keep them on', style: 'cancel' },
+        { text: 'Turn off', style: 'destructive', onPress: () => save(false) },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -52,8 +80,28 @@ export default function WhatsappMessagesScreen() {
           We never sell or share your phone number for anyone else&apos;s marketing.
         </Section>
 
+        {isLoggedIn && (
+          <View style={styles.settingCard}>
+            <View style={styles.settingText}>
+              <Text style={styles.settingTitle}>Campaign and event updates</Text>
+              <Text style={styles.settingSubtitle}>
+                {whatsappUpdates ? 'On. You get news about Kiranam campaigns and events.' : 'Off. You only get login codes, receipts and payment reminders.'}
+              </Text>
+            </View>
+            <Switch
+              value={whatsappUpdates}
+              onValueChange={handleToggle}
+              disabled={busy}
+              trackColor={{ true: '#EC2028', false: '#D8D5D0' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Campaign and event updates"
+            />
+          </View>
+        )}
+
         <Section title="Your choices">
-          You can turn off campaign and event updates at any time in Profile → Messages. Login codes, receipts and
+          You can turn off campaign and event updates at any time with the switch on this page (Profile → Messages →
+          WhatsApp news and events). Login codes, receipts and
           payment reminders continue while you have an account, because they are part of how the app works. Deleting
           your account (Profile → Delete Account) stops all messages.
         </Section>
@@ -128,6 +176,31 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 22,
+  },
+  settingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 22,
+  },
+  settingText: {
+    flex: 1,
+  },
+  settingTitle: {
+    fontFamily: 'Inter-Bold',
+    fontWeight: '700',
+    fontSize: 15,
+    color: '#0C0C0D',
+    marginBottom: 3,
+  },
+  settingSubtitle: {
+    fontFamily: 'Inter',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#7A756E',
   },
   sectionTitle: {
     fontFamily: 'Inter-Bold',
