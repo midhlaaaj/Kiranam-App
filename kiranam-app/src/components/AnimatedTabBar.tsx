@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, TouchableOpacity, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { View, TouchableOpacity, Text, StyleSheet, LayoutChangeEvent, Platform } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,13 +12,30 @@ const ACTIVE_COLOR = '#EC2028';
 const INACTIVE_COLOR = '#9A968F';
 
 const TAB_BAR_HEIGHT = 64;
-const TAB_BAR_MARGIN = 16;
+
+// How far the floating bar sits above the bottom edge, fitted to the device:
+// - iPhone with a home bar (bottom inset ~34): sit just above the home bar
+//   instead of a full inset plus margin, which left a large empty strip.
+// - iPhone with a Home button (no inset): a small fixed margin.
+// - Android: the bottom inset is the system navigation area, tall with the
+//   3-button bar and short with gesture navigation, so the bar clears either,
+//   sitting higher above buttons and lower with gestures.
+function tabBarBottom(bottomInset: number): number {
+  if (Platform.OS === 'ios') {
+    return bottomInset > 0 ? Math.max(12, bottomInset - 14) : 14;
+  }
+  return Math.max(12, bottomInset + 6);
+}
+
+export function useTabBarBottom() {
+  const insets = useSafeAreaInsets();
+  return tabBarBottom(insets.bottom);
+}
 
 // Bottom padding tab screens need so their last row isn't hidden behind the
-// floating bar: bar height + its margin + the system nav inset + breathing room.
+// floating bar: the bar's offset + its height + breathing room.
 export function useTabBarPadding() {
-  const insets = useSafeAreaInsets();
-  return TAB_BAR_HEIGHT + TAB_BAR_MARGIN + 16 + insets.bottom;
+  return useTabBarBottom() + TAB_BAR_HEIGHT + 16;
 }
 
 interface ItemLayout {
@@ -30,11 +47,9 @@ export function AnimatedTabBar({ state, descriptors, navigation }: BottomTabBarP
   const [layouts, setLayouts] = useState<Record<number, ItemLayout>>({});
   const indicatorX = useSharedValue(0);
   const indicatorWidth = useSharedValue(0);
-  // A hardcoded `bottom: 16` looked fine on the device this was designed
-  // on, but Android's system nav bar (3-button or gesture-pill) height
-  // varies by device/OEM/skin — without accounting for it, this floating
-  // bar either overlaps the system nav or sits inconsistently close to it.
-  const insets = useSafeAreaInsets();
+  // Fitted per device (see tabBarBottom): just above the iPhone home bar, and
+  // above Android's navigation buttons or gesture area.
+  const bottom = useTabBarBottom();
 
   useEffect(() => {
     const layout = layouts[state.index];
@@ -51,7 +66,7 @@ export function AnimatedTabBar({ state, descriptors, navigation }: BottomTabBarP
   }));
 
   return (
-    <View style={[styles.tabBar, { bottom: TAB_BAR_MARGIN + insets.bottom }]}>
+    <View style={[styles.tabBar, { bottom }]}>
       <Animated.View style={[styles.indicator, indicatorStyle]} />
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];

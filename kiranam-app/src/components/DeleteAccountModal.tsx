@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Alert, Dimensions } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Alert } from 'react-native';
+import { KeyboardSheet } from '@/components/KeyboardSheet';
 import { X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { friendlyError } from '@/utils/errors';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 
 const CONFIRM_PHRASE = 'delete my account';
-const SHEET_MAX_HEIGHT = Dimensions.get('window').height * 0.85;
 
 interface DeleteAccountModalProps {
   visible: boolean;
@@ -23,7 +21,6 @@ interface DeleteAccountModalProps {
 // final destructive-action confirmation appear. Two deliberate speed bumps
 // for an action that can't be undone.
 export function DeleteAccountModal({ visible, onClose, onConfirmed, onDeleted, description }: DeleteAccountModalProps) {
-  const insets = useSafeAreaInsets();
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -62,20 +59,7 @@ export function DeleteAccountModal({ visible, onClose, onConfirmed, onDeleted, d
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={handleClose}>
-      <View style={styles.backdrop}>
-        {/* The sheet is pinned to the bottom of the screen, so the keyboard used
-            to cover it and the field being typed in. KeyboardStickyView lifts the
-            whole sheet by the keyboard's height (the home-indicator padding is
-            not needed while the keyboard is up, hence the opened offset). */}
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-        <View style={styles.sheet}>
-          <KeyboardAwareScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={[styles.sheetContent, { paddingBottom: 24 + insets.bottom }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            bottomOffset={20}
-          >
+      <KeyboardSheet>
             <View style={styles.header}>
               <Text style={styles.title}>Delete Account</Text>
               <TouchableOpacity onPress={handleClose} style={styles.closeButton} activeOpacity={0.7}>
@@ -107,33 +91,12 @@ export function DeleteAccountModal({ visible, onClose, onConfirmed, onDeleted, d
             <TouchableOpacity style={styles.cancelButton} onPress={handleClose} activeOpacity={0.7}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-          </KeyboardAwareScrollView>
-        </View>
-        </KeyboardStickyView>
-      </View>
+      </KeyboardSheet>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(12,12,13,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  sheetScroll: {
-    maxHeight: SHEET_MAX_HEIGHT,
-  },
-  sheetContent: {
-    padding: 24,
-    paddingBottom: 36,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

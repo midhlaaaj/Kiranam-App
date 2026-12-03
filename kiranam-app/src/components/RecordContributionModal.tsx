@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert, Dimensions } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { KeyboardSheet } from '@/components/KeyboardSheet';
 import { X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Campaign } from '@/context/AppContext';
 import { validateAmount } from '@/utils/validators';
 import { friendlyError } from '@/utils/errors';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 
-const SHEET_MAX_HEIGHT = Dimensions.get('window').height * 0.85;
 
 interface RecordContributionModalProps {
   visible: boolean;
@@ -22,7 +20,6 @@ interface RecordContributionModalProps {
 type ContributionType = 'monthly' | 'campaign';
 
 export function RecordContributionModal({ visible, onClose, contributorName, campaigns, onSubmit }: RecordContributionModalProps) {
-  const insets = useSafeAreaInsets();
   const [type, setType] = useState<ContributionType>('monthly');
   const [amount, setAmount] = useState('');
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
@@ -76,15 +73,7 @@ export function RecordContributionModal({ visible, onClose, contributorName, cam
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <KeyboardAwareScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={[styles.sheetContent, { paddingBottom: 24 + insets.bottom }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            bottomOffset={20}
-          >
+      <KeyboardSheet>
             <View style={styles.header}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>Record Contribution</Text>
@@ -165,32 +154,12 @@ export function RecordContributionModal({ visible, onClose, contributorName, cam
             <TouchableOpacity style={styles.cancelButton} onPress={onClose} activeOpacity={0.7}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
-          </KeyboardAwareScrollView>
-        </View>
-      </View>
+      </KeyboardSheet>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(12,12,13,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  sheetScroll: {
-    maxHeight: SHEET_MAX_HEIGHT,
-  },
-  sheetContent: {
-    padding: 24,
-    paddingBottom: 36,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
