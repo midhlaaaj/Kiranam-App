@@ -6,6 +6,15 @@ Work planned for the next app release (after 1.2.0 is approved on both stores).
 
 - [x] WhatsApp updates switch moved off the Profile page: Profile → Messages → "WhatsApp news and events" opens the WhatsApp messages page, which holds the switch, with a confirm dialog before turning updates off (commit `ab6f486`, in the builds after iOS build 4 / Android version code 5).
 
+## Android: shrink the app and get readable crash reports (Play Console warning)
+
+Play Console warns on every upload: "There is no deobfuscation file associated with this App Bundle." It doesn't block publishing; it means release builds don't use R8 (code shrinking), so the app is larger than it needs to be, and if R8 were on, crash reports would be unreadable without the mapping file.
+
+- [ ] Turn on R8 for release builds with the `expo-build-properties` config plugin (`android.enableMinifyInReleaseBuilds: true`, optionally `enableShrinkResourcesInReleaseBuilds: true`). A package.json change: do a full clean reinstall (remove node_modules and package-lock.json) before building, or EAS fails on `npm ci`.
+- [ ] Add ProGuard keep rules where libraries need them, especially Razorpay (`react-native-razorpay` / `com.razorpay.**`); without them payments can crash in release only.
+- [ ] Upload the mapping file (`android/app/build/outputs/mapping/release/mapping.txt`, available from the EAS build artifacts) to Play Console with each release: App bundle explorer → the version → Downloads → ReProguard/deobfuscation file.
+- [ ] Test a full payment (one-off and autopay), sign-in, image upload and push notifications on a release build before submitting.
+
 ## Quick Pay: change the amount for this payment only
 
 Goal: let people give a little more in a given month without changing their monthly contribution.
