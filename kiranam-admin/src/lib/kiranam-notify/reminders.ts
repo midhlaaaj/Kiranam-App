@@ -4,6 +4,7 @@ import { sendEmailBatch } from '@/lib/email/resend';
 import { reminderEmail, type ReminderKind } from '@/lib/email/templates';
 import { getRecipients } from './recipients';
 import { getKiranamWhatsApp, KIRANAM_TEMPLATES, mapLimit, templateText } from './whatsapp';
+import { getReminderSettings } from '@/lib/reminderSettings';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -143,9 +144,16 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
   const wa = await getKiranamWhatsApp();
   const appUrl = process.env.KIRANAM_PUBLIC_URL || 'https://kiranam.online';
   const results: ReminderRunResult[] = [];
+  // Admins can switch the upcoming and due-today reminders off (Settings → General).
+  const enabled = await getReminderSettings();
 
   for (const step of SCHEDULE) {
     const dueDate = shiftDate(today, step.offsetDays);
+    if (step.kind !== 'overdue' && !enabled[step.kind]) {
+      // Off: send nothing and claim nothing, so turning it back on the same day still sends.
+      results.push({ kind: step.kind, dueDate, recipients: 0, push: 0, whatsapp: 0, whatsappSkipped: 'turned off in Settings', email: 0, failed: 0 });
+      continue;
+    }
     // Only the 3rd of a month, and only from the first cycle onward.
     if (!dueDate.endsWith(`-${DUE_DAY}`) || dueDate < FIRST_DUE_DATE) {
       results.push({ kind: step.kind, dueDate, recipients: 0, push: 0, whatsapp: 0, email: 0, failed: 0 });

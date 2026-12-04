@@ -45,6 +45,7 @@ const ACTION_AREA: Record<string, AuditArea> = {
   set_auto_assign_kk_number: 'access',
   enable_auto_assign_kk: 'access',
   disable_auto_assign_kk: 'access',
+  set_reminder_enabled: 'communications',
 };
 
 export function actionsInArea(area: string): string[] {
@@ -194,6 +195,8 @@ export function describeLogEntry(entry: LogEntryInput, names?: ResolvedNames): L
         `Turned on automatic ${d.series} numbers and numbered ${d.assigned ?? 0} contributors`,
         ...(d.first ? [` (${d.first}${d.last && d.last !== d.first ? ` to ${d.last}` : ''})`] : []),
       ];
+    case 'set_reminder_enabled':
+      return [`Turned ${d.enabled ? 'on' : 'off'} the ${d.kind === 'due_today' ? 'due today' : 'upcoming'} monthly reminder`];
     case 'disable_auto_assign_kk':
       return [`Turned off automatic ${d.series} numbers for new contributors`];
     default:
