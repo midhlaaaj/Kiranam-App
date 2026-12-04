@@ -44,7 +44,7 @@ interface ContributionRow {
   contributor_id: string;
   amount: number;
   label: string;
-  status: 'success' | 'failed';
+  status: ContributionStatus;
   transaction_ref: string | null;
   is_offline: boolean | null;
   created_at: string;
@@ -54,14 +54,19 @@ interface ContributionRow {
 
 interface Filters {
   q?: string;
-  status?: 'success' | 'failed';
+  status?: ContributionStatus;
   campaign?: string; // campaign id, or 'general' for no campaign
   from?: string;
   to?: string;
 }
 
 const PAGE_SIZE = 25;
-const STATUS_LABEL = { success: 'Paid', failed: 'Failed' } as const;
+// 'pending' = the payment was started in the app (order created) but Razorpay
+// never confirmed it — usually the person closed the checkout or abandoned it.
+type ContributionStatus = 'success' | 'failed' | 'pending';
+const STATUS_LABEL: Record<ContributionStatus, string> = { success: 'Paid', failed: 'Failed', pending: 'Not completed' };
+const STATUS_TONE = { success: 'success', failed: 'danger', pending: 'warning' } as const;
+const isStatus = (s: string | undefined): s is ContributionStatus => !!s && s in STATUS_LABEL;
 
 type SP = { q?: string; status?: string; campaign?: string; from?: string; to?: string; page?: string };
 
@@ -69,7 +74,7 @@ function parseFilters(sp: SP): Filters {
   const hasRange = isIsoDay(sp.from) && isIsoDay(sp.to) && sp.from! <= sp.to!;
   return {
     q: sp.q?.trim() || undefined,
-    status: sp.status === 'success' || sp.status === 'failed' ? sp.status : undefined,
+    status: isStatus(sp.status) ? sp.status : undefined,
     campaign: sp.campaign || undefined,
     from: hasRange ? sp.from : undefined,
     to: hasRange ? sp.to : undefined,
@@ -140,6 +145,7 @@ async function Toolbar({ filters }: { filters: Filters }) {
           label="Status"
           options={[
             { value: 'success', label: 'Paid' },
+            { value: 'pending', label: 'Not completed' },
             { value: 'failed', label: 'Failed' },
           ]}
         />
@@ -248,8 +254,8 @@ async function ContributionsResults({ filters, page }: { filters: Filters; page:
           <dd className="mt-1 text-2xl font-bold tabular-nums text-kiranam-ink">{paid.length.toLocaleString('en-IN')}</dd>
         </div>
         <div className={cn(cardClass, 'col-span-2 p-4 sm:col-span-1')}>
-          <dt className="text-sm text-kiranam-muted">Failed</dt>
-          <dd className={cn('mt-1 text-2xl font-bold tabular-nums', failedCount > 0 ? 'text-kiranam-danger' : 'text-kiranam-ink')}>
+          <dt className="text-sm text-kiranam-muted">Not completed</dt>
+          <dd className="mt-1 text-2xl font-bold tabular-nums text-kiranam-ink">
             {failedCount.toLocaleString('en-IN')}
           </dd>
         </div>
@@ -300,7 +306,7 @@ async function ContributionsResults({ filters, page }: { filters: Filters; page:
                   <td className={cn(tableCellClass, 'hidden text-kiranam-ink md:table-cell')}>{c.campaigns?.title || c.label}</td>
                   <td className={cn(tableCellClass, 'text-right font-semibold tabular-nums text-kiranam-ink')}>{formatMoney(Number(c.amount))}</td>
                   <td className={tableCellClass}>
-                    <span className={badgeClass(c.status === 'success' ? 'success' : 'danger')}>{STATUS_LABEL[c.status]}</span>
+                    <span className={badgeClass(STATUS_TONE[c.status] ?? 'neutral')}>{STATUS_LABEL[c.status] ?? c.status}</span>
                   </td>
                   <td className={cn(tableCellClass, 'hidden text-xs text-kiranam-muted lg:table-cell')}>
                     {c.is_offline ? <span className={badgeClass('neutral')}>Offline</span> : <span className="font-mono">{c.transaction_ref || '—'}</span>}
