@@ -107,12 +107,14 @@ async function contributorsOwing(
   return owing;
 }
 
-const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string }[] = [
+// pushOnly: sent only as an in-app/push notification, never on WhatsApp or by
+// email.
+const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string; pushOnly?: boolean }[] = [
   { kind: 'upcoming', offsetDays: 3, template: KIRANAM_TEMPLATES.reminderUpcoming },
   { kind: 'due_today', offsetDays: 0, template: KIRANAM_TEMPLATES.reminderDueToday },
   // Paying moves next_due_date forward, so anyone still on a date 3 days
-  // back hasn't paid.
-  { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue },
+  // back hasn't paid. Overdue reminders go to the app only, not WhatsApp.
+  { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue, pushOnly: true },
 ];
 
 const PUSH_TEXT: Record<ReminderKind, (amount: string, due: string) => { title: string; body: string }> = {
@@ -188,8 +190,9 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
     let whatsapp = { ok: 0, failed: 0 };
     let whatsappSkipped: string | undefined;
-    const template = wa ? await wa.template(step.template) : null;
-    if (!wa) whatsappSkipped = 'WhatsApp not connected';
+    const template = wa && !step.pushOnly ? await wa.template(step.template) : null;
+    if (step.pushOnly) whatsappSkipped = 'in-app notification only';
+    else if (!wa) whatsappSkipped = 'WhatsApp not connected';
     else if (!template) whatsappSkipped = `template ${step.template} not approved`;
     else {
       whatsapp = await mapLimit(
@@ -207,7 +210,7 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
     const email = await sendEmailBatch(
       recipients
-        .filter((r) => r.verifiedEmail)
+        .filter((r) => r.verifiedEmail && !step.pushOnly)
         .map((r) => ({
           to: r.verifiedEmail!,
           subject: PUSH_TEXT[step.kind]('', '').title,
