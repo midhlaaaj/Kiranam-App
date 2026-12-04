@@ -363,7 +363,7 @@ export function Step4ScheduleSend({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sticky bottom-0 z-10 border-t border-border bg-background py-4">
         <Button variant="outline" onClick={onBack} disabled={isProcessing}>
           <ArrowLeft className="h-4 w-4" aria-hidden />
           {t('back')}

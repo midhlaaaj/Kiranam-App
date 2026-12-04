@@ -198,7 +198,7 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
         </DialogContent>
       </Dialog>
 
-      <div className="flex items-center justify-between border-t border-border pt-4">
+      <div className="flex items-center justify-between sticky bottom-0 z-10 border-t border-border bg-background py-4">
         <Button variant="outline" onClick={onBack}>
           {t('back')}
         </Button>
