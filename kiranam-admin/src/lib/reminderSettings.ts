@@ -1,25 +1,42 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-// On/off switches for the automatic monthly reminders (Settings → General).
-// Stored in app_settings (service-role only). A missing row counts as on, so
-// reminders keep going until an admin turns one off.
-export type ToggleableReminder = 'upcoming' | 'due_today';
+// Per-channel switches for the automatic monthly reminders (Settings →
+// General → Monthly reminders). Stored in app_settings (service-role only) as
+// one row per reminder and channel, e.g. reminder_upcoming_whatsapp = 'false'.
+// A missing row means the default below.
+export type ReminderKindSetting = 'upcoming' | 'due_today' | 'overdue';
+export type ReminderChannel = 'whatsapp' | 'email' | 'push';
+export type ReminderChannels = Record<ReminderChannel, boolean>;
+export type ReminderSettings = Record<ReminderKindSetting, ReminderChannels>;
 
-export const REMINDER_SETTING_KEY: Record<ToggleableReminder, string> = {
-  upcoming: 'reminder_upcoming_enabled',
-  due_today: 'reminder_due_today_enabled',
+export const REMINDER_KINDS: ReminderKindSetting[] = ['upcoming', 'due_today', 'overdue'];
+export const REMINDER_CHANNELS: ReminderChannel[] = ['whatsapp', 'email', 'push'];
+
+// Upcoming and due-today go everywhere; overdue is an app notification only
+// unless an admin turns the other channels on.
+export const REMINDER_DEFAULTS: ReminderSettings = {
+  upcoming: { whatsapp: true, email: true, push: true },
+  due_today: { whatsapp: true, email: true, push: true },
+  overdue: { whatsapp: false, email: false, push: true },
 };
 
-export async function getReminderSettings(): Promise<Record<ToggleableReminder, boolean>> {
+export function reminderSettingKey(kind: ReminderKindSetting, channel: ReminderChannel): string {
+  return `reminder_${kind}_${channel}`;
+}
+
+export async function getReminderSettings(): Promise<ReminderSettings> {
   const supabase = createAdminClient();
-  const { data } = await supabase
-    .from('app_settings')
-    .select('key, value')
-    .in('key', Object.values(REMINDER_SETTING_KEY));
-  const value = (key: string) => data?.find((r) => r.key === key)?.value;
-  return {
-    upcoming: value(REMINDER_SETTING_KEY.upcoming) !== 'false',
-    due_today: value(REMINDER_SETTING_KEY.due_today) !== 'false',
-  };
+  const keys = REMINDER_KINDS.flatMap((k) => REMINDER_CHANNELS.map((c) => reminderSettingKey(k, c)));
+  const { data } = await supabase.from('app_settings').select('key, value').in('key', keys);
+  const stored = new Map((data ?? []).map((r) => [r.key as string, r.value as string]));
+  const result = {} as ReminderSettings;
+  for (const kind of REMINDER_KINDS) {
+    result[kind] = {} as ReminderChannels;
+    for (const channel of REMINDER_CHANNELS) {
+      const v = stored.get(reminderSettingKey(kind, channel));
+      result[kind][channel] = v === undefined ? REMINDER_DEFAULTS[kind][channel] : v === 'true';
+    }
+  }
+  return result;
 }

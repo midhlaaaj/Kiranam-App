@@ -108,14 +108,14 @@ async function contributorsOwing(
   return owing;
 }
 
-// pushOnly: sent only as an in-app/push notification, never on WhatsApp or by
-// email.
-const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string; pushOnly?: boolean }[] = [
+// Which channels each reminder uses (WhatsApp, email, app notification) is set
+// per reminder in Settings → General → Monthly reminders (lib/reminderSettings).
+const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string }[] = [
   { kind: 'upcoming', offsetDays: 3, template: KIRANAM_TEMPLATES.reminderUpcoming },
   { kind: 'due_today', offsetDays: 0, template: KIRANAM_TEMPLATES.reminderDueToday },
   // Paying moves next_due_date forward, so anyone still on a date 3 days
-  // back hasn't paid. Overdue reminders go to the app only, not WhatsApp.
-  { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue, pushOnly: true },
+  // back hasn't paid. By default overdue goes to the app only (see settings).
+  { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue },
 ];
 
 const PUSH_TEXT: Record<ReminderKind, (amount: string, due: string) => { title: string; body: string }> = {
@@ -144,13 +144,15 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
   const wa = await getKiranamWhatsApp();
   const appUrl = process.env.KIRANAM_PUBLIC_URL || 'https://kiranam.online';
   const results: ReminderRunResult[] = [];
-  // Admins can switch the upcoming and due-today reminders off (Settings → General).
-  const enabled = await getReminderSettings();
+  // Per-reminder channel switches (Settings → General → Monthly reminders).
+  const settings = await getReminderSettings();
 
   for (const step of SCHEDULE) {
     const dueDate = shiftDate(today, step.offsetDays);
-    if (step.kind !== 'overdue' && !enabled[step.kind]) {
-      // Off: send nothing and claim nothing, so turning it back on the same day still sends.
+    const channels = settings[step.kind];
+    if (!channels.whatsapp && !channels.email && !channels.push) {
+      // Every channel off: send nothing and claim nothing, so turning one back
+      // on the same day still sends.
       results.push({ kind: step.kind, dueDate, recipients: 0, push: 0, whatsapp: 0, whatsappSkipped: 'turned off in Settings', email: 0, failed: 0 });
       continue;
     }
@@ -184,7 +186,7 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
     const recipients = await getRecipients(claimedIds);
     const label = dueLabel(dueDate);
 
-    const push = await mapLimit(recipients, 20, async (r) => {
+    const push = await mapLimit(channels.push ? recipients : [], 20, async (r) => {
       const text = PUSH_TEXT[step.kind](amountById.get(r.id)!.toLocaleString('en-IN'), label);
       const { error: notifyError } = await supabase.rpc('notify', {
         p_profile_id: r.id,
@@ -198,8 +200,8 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
     let whatsapp = { ok: 0, failed: 0 };
     let whatsappSkipped: string | undefined;
-    const template = wa && !step.pushOnly ? await wa.template(step.template) : null;
-    if (step.pushOnly) whatsappSkipped = 'in-app notification only';
+    const template = wa && channels.whatsapp ? await wa.template(step.template) : null;
+    if (!channels.whatsapp) whatsappSkipped = 'turned off in Settings';
     else if (!wa) whatsappSkipped = 'WhatsApp not connected';
     else if (!template) whatsappSkipped = `template ${step.template} not approved`;
     else {
@@ -208,8 +210,14 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
         10,
         (r) => {
           const name = templateText(r.name, 'there', 60);
-          // {{1}} name, {{2}} due date. No amount; due_today has no date.
-          const body = step.kind === 'due_today' ? [name] : [name, label];
+          // v2 upcoming: {{1}} name, {{2}} due date. v2 due_today: {{1}} name.
+          // overdue (older template): {{1}} name, {{2}} amount, {{3}} due date.
+          const body =
+            step.kind === 'due_today'
+              ? [name]
+              : step.kind === 'overdue'
+                ? [name, amountById.get(r.id)!.toLocaleString('en-IN'), label]
+                : [name, label];
           return wa.send(r.phone!, template, { body });
         },
       );
@@ -217,7 +225,7 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
     const email = await sendEmailBatch(
       recipients
-        .filter((r) => r.verifiedEmail && !step.pushOnly)
+        .filter((r) => r.verifiedEmail && channels.email)
         .map((r) => ({
           to: r.verifiedEmail!,
           subject: PUSH_TEXT[step.kind]('', '').title,
