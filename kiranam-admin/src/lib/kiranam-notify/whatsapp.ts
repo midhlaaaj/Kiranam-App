@@ -18,7 +18,6 @@ export const KIRANAM_TEMPLATES = {
   // minimum and can give more. Body: {{1}} name, {{2}} due date (upcoming only).
   reminderUpcoming: 'kiranam_reminder_upcoming_v2',
   reminderDueToday: 'kiranam_reminder_due_today_v2',
-  reminderOverdue: 'kiranam_reminder_overdue',
 } as const;
 
 export interface KiranamWhatsApp {

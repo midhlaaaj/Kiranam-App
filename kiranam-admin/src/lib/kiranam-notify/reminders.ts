@@ -114,8 +114,9 @@ const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string }[] =
   { kind: 'upcoming', offsetDays: 3, template: KIRANAM_TEMPLATES.reminderUpcoming },
   { kind: 'due_today', offsetDays: 0, template: KIRANAM_TEMPLATES.reminderDueToday },
   // Paying moves next_due_date forward, so anyone still on a date 3 days
-  // back hasn't paid. By default overdue goes to the app only (see settings).
-  { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue },
+  // back hasn't paid. Overdue has no WhatsApp template (deleted 4 Dec 2026), so
+  // it goes by app notification and/or email only (see settings).
+  { kind: 'overdue', offsetDays: -3, template: '' },
 ];
 
 const PUSH_TEXT: Record<ReminderKind, (amount: string, due: string) => { title: string; body: string }> = {
@@ -149,7 +150,8 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
   for (const step of SCHEDULE) {
     const dueDate = shiftDate(today, step.offsetDays);
-    const channels = settings[step.kind];
+    const channels = { ...settings[step.kind] };
+    if (!step.template) channels.whatsapp = false;
     if (!channels.whatsapp && !channels.email && !channels.push) {
       // Every channel off: send nothing and claim nothing, so turning one back
       // on the same day still sends.
@@ -211,13 +213,7 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
         (r) => {
           const name = templateText(r.name, 'there', 60);
           // v2 upcoming: {{1}} name, {{2}} due date. v2 due_today: {{1}} name.
-          // overdue (older template): {{1}} name, {{2}} amount, {{3}} due date.
-          const body =
-            step.kind === 'due_today'
-              ? [name]
-              : step.kind === 'overdue'
-                ? [name, amountById.get(r.id)!.toLocaleString('en-IN'), label]
-                : [name, label];
+          const body = step.kind === 'due_today' ? [name] : [name, label];
           return wa.send(r.phone!, template, { body });
         },
       );

@@ -29,6 +29,13 @@ const CHANNEL_COPY: Record<ReminderChannel, string> = {
 
 const CHANNEL_ORDER: ReminderChannel[] = ['whatsapp', 'email', 'push'];
 
+// Overdue has no WhatsApp template, so it offers email and app notification only.
+const CHANNELS_FOR: Record<ReminderKindSetting, ReminderChannel[]> = {
+  upcoming: CHANNEL_ORDER,
+  due_today: CHANNEL_ORDER,
+  overdue: ['email', 'push'],
+};
+
 const CHANNEL_PHRASE: Record<ReminderChannel, string> = {
   whatsapp: 'on WhatsApp',
   email: 'by email',
@@ -36,11 +43,11 @@ const CHANNEL_PHRASE: Record<ReminderChannel, string> = {
 };
 
 /** e.g. "Sent on WhatsApp and as an app notification." / "Off: nothing is sent." */
-function summary(c: ReminderChannels): string {
-  const on = CHANNEL_ORDER.filter((ch) => c[ch]).map((ch) => CHANNEL_PHRASE[ch]);
+function summary(c: ReminderChannels, available: ReminderChannel[]): string {
+  const on = available.filter((ch) => c[ch]).map((ch) => CHANNEL_PHRASE[ch]);
   if (on.length === 0) return 'Off: nothing is sent.';
   const list = on.length === 1 ? on[0] : `${on.slice(0, -1).join(', ')} and ${on[on.length - 1]}`;
-  return `Sent ${on.length < 3 ? 'only ' : ''}${list}.`;
+  return `Sent ${on.length < available.length ? 'only ' : ''}${list}.`;
 }
 
 export function ReminderSettings({ settings }: { settings: Settings }) {
@@ -81,7 +88,8 @@ function ReminderCard({ kind, initial }: { kind: ReminderKindSetting; initial: R
     toast.success(`${copy.title}: ${CHANNEL_COPY[channel]} turned ${next ? 'on' : 'off'}.`);
   }
 
-  const allOff = !channels.whatsapp && !channels.email && !channels.push;
+  const available = CHANNELS_FOR[kind];
+  const allOff = available.every((ch) => !channels[ch]);
 
   return (
     <div className="rounded-xl border border-kiranam-border p-4" role="group" aria-labelledby={`reminder-${kind}-title`}>
@@ -90,15 +98,11 @@ function ReminderCard({ kind, initial }: { kind: ReminderKindSetting; initial: R
       </p>
       <p className="mt-0.5 text-xs text-kiranam-muted">{copy.when}</p>
       <p className={cn('mt-1 text-xs font-medium', allOff ? 'text-kiranam-danger' : 'text-kiranam-ink')}>
-        {summary(channels)}
+        {summary(channels, available)}
       </p>
-      {kind === 'overdue' && channels.whatsapp && (
-        <p className="mt-1 text-xs text-kiranam-muted">
-          WhatsApp uses the kiranam_reminder_overdue template, which shows the monthly amount.
-        </p>
-      )}
+      {kind === 'overdue' && <p className="mt-1 text-xs text-kiranam-muted">Not sent on WhatsApp.</p>}
       <div className="mt-2 flex flex-col">
-        {CHANNEL_ORDER.map((channel) => {
+        {available.map((channel) => {
           const id = `reminder-${kind}-${channel}`;
           const on = channels[channel];
           return (

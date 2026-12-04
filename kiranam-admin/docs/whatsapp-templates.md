@@ -114,7 +114,7 @@ The original `kiranam_reminder_upcoming` and `kiranam_reminder_due_today` (which
 
 ## 5. Overdue reminder: app notification only
 
-Overdue reminders (3 days after the due date, if still unpaid) are sent only as an in-app/push notification, not on WhatsApp or by email. The `kiranam_reminder_overdue` template is no longer sent by the app.
+Overdue reminders (3 days after the due date, if still unpaid) are never sent on WhatsApp: the `kiranam_reminder_overdue` template was deleted on 4 Dec 2026. They go as an app notification (on by default) and/or email (off by default); both are switchable in Settings → General → Monthly reminders.
 
 ---
 
