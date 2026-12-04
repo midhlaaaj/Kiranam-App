@@ -69,7 +69,7 @@ export default function WhatsappMessagesScreen() {
         <Section title="What we send">
           {'•'} Login codes, so you can sign in.{'\n'}
           {'•'} Receipts for the payments you make.{'\n'}
-          {'•'} Reminders about your monthly contribution: before it is due, on the due date, and if it is overdue.{'\n'}
+          {'•'} Reminders about your monthly contribution: a few days before it is due, and on the due date.{'\n'}
           {'•'} Reminders and updates about Kiranam campaigns you can support.{'\n'}
           {'•'} Reminders and invitations for Kiranam events.
         </Section>
