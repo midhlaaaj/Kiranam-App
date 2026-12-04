@@ -65,69 +65,60 @@ Target: ₹{{4}}. Every contribution counts — open the app to support it.
 
 ---
 
-## 3. `kiranam_reminder_upcoming`: 3 days before the due date
+## 3. `kiranam_reminder_upcoming_v2`: 3 days before the due date
 
 | Field | Value |
 |---|---|
-| Category | **Utility** |
+| Category | **Utility** (approved 4 Dec 2026) |
 | Header | none |
 | Footer | `Karunya Kiranam · Health Care Foundation` |
 
 **Body**
 ```
-Hi {{1}}, a gentle reminder that your monthly Kiranam contribution of ₹{{2}} is due on {{3}}. You can pay anytime from the Karunya Kiranam app. Thank you for your support!
+Hi {{1}}, a gentle reminder that your monthly Kiranam contribution is due on {{2}}.
+
+You can pay anytime from the Karunya Kiranam app. Thank you for your support!
 ```
 
 | Variable | Meaning | Sample |
 |---|---|---|
 | {{1}} | Name | Anil |
-| {{2}} | Monthly amount | 500 |
-| {{3}} | Due date | 20 Oct 2026 |
+| {{2}} | Due date | 3 Jan 2027 |
+
+No amount on purpose: showing the monthly minimum anchored people to it, when many would give more.
 
 ---
 
-## 4. `kiranam_reminder_due_today`: on the due date
+## 4. `kiranam_reminder_due_today_v2`: on the due date
 
 | Field | Value |
 |---|---|
-| Category | **Utility** |
+| Category | **Utility** (approved 4 Dec 2026) |
 | Header | none |
 | Footer | `Karunya Kiranam · Health Care Foundation` |
 
 **Body**
 ```
-Hi {{1}}, your monthly Kiranam contribution of ₹{{2}} is due today. Please complete it from the Karunya Kiranam app. Thank you for standing with families in need.
+Hi {{1}}, your monthly Kiranam contribution is due today.
+
+Please complete it from the Karunya Kiranam app. Thank you for standing with families in need.
 ```
 
 | Variable | Meaning | Sample |
 |---|---|---|
 | {{1}} | Name | Anil |
-| {{2}} | Monthly amount | 500 |
+
+The original `kiranam_reminder_upcoming` and `kiranam_reminder_due_today` (which included the amount) were deleted on 4 Dec 2026. Meta doesn't allow a deleted name to be reused for some time, hence the `_v2` names.
 
 ---
 
-## 5. `kiranam_reminder_overdue`: 3 days after the due date, if still unpaid
+## 5. Overdue reminder: app notification only
 
-| Field | Value |
-|---|---|
-| Category | **Utility** |
-| Header | none |
-| Footer | `Karunya Kiranam · Health Care Foundation` |
-
-**Body**
-```
-Hi {{1}}, your monthly Kiranam contribution of ₹{{2}} (due {{3}}) is still pending. If you've already paid, please ignore this message. You can pay from the Karunya Kiranam app.
-```
-
-| Variable | Meaning | Sample |
-|---|---|---|
-| {{1}} | Name | Anil |
-| {{2}} | Monthly amount | 500 |
-| {{3}} | Due date | 17 Oct 2026 |
+Overdue reminders (3 days after the due date, if still unpaid) are sent only as an in-app/push notification, not on WhatsApp or by email. The `kiranam_reminder_overdue` template is no longer sent by the app.
 
 ---
 
 ### Notes
-- Reminders are not sent to users with active autopay.
+- Reminders are not sent to users with active autopay or who paused their contributions.
 - If Meta rejects a template, edit the wording and resubmit under the same name. If you have to use a different name, tell the developer so the name used in the code can be updated.
 - Approval usually takes from a few minutes to 24 hours.

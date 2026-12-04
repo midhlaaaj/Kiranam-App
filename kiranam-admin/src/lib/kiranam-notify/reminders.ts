@@ -109,27 +109,9 @@ async function contributorsOwing(
 
 // pushOnly: sent only as an in-app/push notification, never on WhatsApp or by
 // email.
-// template: the WhatsApp template without the amount. fallbackTemplate: the
-// older one with the amount, used only while the new one isn't approved yet.
-const SCHEDULE: {
-  kind: ReminderKind;
-  offsetDays: number;
-  template: string;
-  fallbackTemplate?: string;
-  pushOnly?: boolean;
-}[] = [
-  {
-    kind: 'upcoming',
-    offsetDays: 3,
-    template: KIRANAM_TEMPLATES.reminderUpcoming,
-    fallbackTemplate: KIRANAM_TEMPLATES.reminderUpcomingWithAmount,
-  },
-  {
-    kind: 'due_today',
-    offsetDays: 0,
-    template: KIRANAM_TEMPLATES.reminderDueToday,
-    fallbackTemplate: KIRANAM_TEMPLATES.reminderDueTodayWithAmount,
-  },
+const SCHEDULE: { kind: ReminderKind; offsetDays: number; template: string; pushOnly?: boolean }[] = [
+  { kind: 'upcoming', offsetDays: 3, template: KIRANAM_TEMPLATES.reminderUpcoming },
+  { kind: 'due_today', offsetDays: 0, template: KIRANAM_TEMPLATES.reminderDueToday },
   // Paying moves next_due_date forward, so anyone still on a date 3 days
   // back hasn't paid. Overdue reminders go to the app only, not WhatsApp.
   { kind: 'overdue', offsetDays: -3, template: KIRANAM_TEMPLATES.reminderOverdue, pushOnly: true },
@@ -208,12 +190,7 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
 
     let whatsapp = { ok: 0, failed: 0 };
     let whatsappSkipped: string | undefined;
-    let template = wa && !step.pushOnly ? await wa.template(step.template) : null;
-    let withAmount = false;
-    if (wa && !step.pushOnly && !template && step.fallbackTemplate) {
-      template = await wa.template(step.fallbackTemplate);
-      withAmount = !!template;
-    }
+    const template = wa && !step.pushOnly ? await wa.template(step.template) : null;
     if (step.pushOnly) whatsappSkipped = 'in-app notification only';
     else if (!wa) whatsappSkipped = 'WhatsApp not connected';
     else if (!template) whatsappSkipped = `template ${step.template} not approved`;
@@ -223,15 +200,8 @@ export async function sendKiranamReminders(today = todayIST()): Promise<Reminder
         10,
         (r) => {
           const name = templateText(r.name, 'there', 60);
-          let body: string[];
-          if (withAmount) {
-            // Older templates: {{1}} name, {{2}} amount, {{3}} date (due_today has no date).
-            const amount = amountById.get(r.id)!.toLocaleString('en-IN');
-            body = step.kind === 'due_today' ? [name, amount] : [name, amount, label];
-          } else {
-            // v2 templates: {{1}} name, {{2}} date (due_today has no date).
-            body = step.kind === 'due_today' ? [name] : [name, label];
-          }
+          // {{1}} name, {{2}} due date. No amount; due_today has no date.
+          const body = step.kind === 'due_today' ? [name] : [name, label];
           return wa.send(r.phone!, template, { body });
         },
       );
