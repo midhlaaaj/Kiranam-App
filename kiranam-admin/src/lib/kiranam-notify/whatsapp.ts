@@ -14,8 +14,12 @@ import type { MessageTemplate } from '@/types/whatsapp';
 export const KIRANAM_TEMPLATES = {
   paymentReceipt: 'kiranam_payment_receipt',
   newCampaign: 'kiranam_new_campaign',
-  reminderUpcoming: 'kiranam_reminder_upcoming',
-  reminderDueToday: 'kiranam_reminder_due_today',
+  // v2 reminders leave out the amount (so people aren't anchored to their
+  // minimum). The originals are used only until the v2 ones are approved.
+  reminderUpcoming: 'kiranam_reminder_upcoming_v2',
+  reminderDueToday: 'kiranam_reminder_due_today_v2',
+  reminderUpcomingWithAmount: 'kiranam_reminder_upcoming',
+  reminderDueTodayWithAmount: 'kiranam_reminder_due_today',
   reminderOverdue: 'kiranam_reminder_overdue',
 } as const;
 
