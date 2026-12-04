@@ -1,5 +1,6 @@
 'use client';
 
+import { WIZARD_FOOTER_CLASS } from './wizard-footer';
 import { Skeleton, SkeletonRegion } from '@/components/whatsapp/ui/skeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -198,7 +199,7 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
         </DialogContent>
       </Dialog>
 
-      <div className="flex items-center justify-between sticky bottom-0 z-10 border-t border-border bg-background py-4">
+      <div className={WIZARD_FOOTER_CLASS}>
         <Button variant="outline" onClick={onBack}>
           {t('back')}
         </Button>

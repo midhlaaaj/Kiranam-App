@@ -181,7 +181,28 @@ These are **marketing by nature** (app promotion; fundraising awareness). They c
 
 ---
 
-## 7. If Meta still classifies it as Marketing
+## 7. Tested on Kiranam's real WhatsApp account (4 December 2026)
+
+These templates were written with this guide and submitted to Meta as Utility. Results:
+
+| Template | What it is | Header | Meta's decision |
+|---|---|---|---|
+| `kiranam_poster_1_utility_test` | Malayalam due-date reminder (rewrite A/B in section 6, word for word) | none | ✅ **Utility**, approved in ~15 min |
+| `kiranam_poster_3_utility_test` | Malayalam payment-received confirmation (rewrite D, word for word) | none | ✅ **Utility**, approved in ~20 min |
+| `kiranam_poster_4_utility_test` | English due-date reminder: "Hello {{1}}, your Karunya Kiranam monthly contribution of ₹{{2}} for {{3}} (KK number {{4}}) is due on {{5}}. If you have already paid, please ignore this message." | none | ✅ **Utility**, approved in ~15 min |
+| `utility_reminder_utility_test` | Malayalam "the last date is today ({{4}})" reminder, same style | none | ✅ **Utility**, approved in ~15 min |
+| `kiranam_poster_2_utility_test` | Malayalam due-date reminder, same style as above | **the "നാളെ കിരണം ഡേ" fundraising poster** | ❌ Approved as **Marketing** within ~2 min |
+| `monthly_kiranam_reminder1_utility_test` | Malayalam "not yet received" reminder | text header | still in review at time of writing |
+
+What this proves:
+- Plain, factual, personalised text written to this guide gets **Utility**, in both Malayalam and English.
+- **Adding the promotional poster as the header was enough to turn the same kind of reminder into Marketing.** Meta reads the text inside header images. The poster's fundraising copy ("give at least ₹30 a month as a love-amount and become a Karunya Kiranam", "sheltering 200+ differently-abled students", hearts, "Kiranam Day") is a donation/awareness message, and a single promotional part makes the whole template Marketing.
+- Not tested: a *neutral* image (e.g. only the logo and the words "Payment reminder"). Images are allowed in utility in principle; the problem is promotional content. When in doubt, use no header or a text header.
+- The image submitted with a template is only a sample. Whatever image is attached when sending is also checked, so never send the poster with a utility template.
+
+---
+
+## 8. If Meta still classifies it as Marketing
 
 - WhatsApp Manager → Message Templates → the template shows the category Meta assigned. Since April 2025 a utility template that Meta judges to be marketing is **approved as Marketing** rather than rejected.
 - If you believe it is genuinely utility: WhatsApp Manager → Message Templates → banner → **Go to Business Support** → **Template Category Updates** → select it → **Request Review**. This is possible for up to **60 days** after the category was set.

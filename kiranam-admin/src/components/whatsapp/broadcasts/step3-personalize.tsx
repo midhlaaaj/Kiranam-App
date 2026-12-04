@@ -1,5 +1,6 @@
 'use client';
 
+import { WIZARD_FOOTER_CLASS } from './wizard-footer';
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/whatsapp/supabase/client';
 import { Contact, CustomField, MessageTemplate } from '@/types/whatsapp';
@@ -453,7 +454,7 @@ export function Step3Personalize({
         </div>
       )}
 
-      <div className="flex items-center justify-between sticky bottom-0 z-10 border-t border-border bg-background py-4">
+      <div className={WIZARD_FOOTER_CLASS}>
         <Button
           variant="outline"
           onClick={onBack}
