@@ -179,7 +179,7 @@ export default function HomeScreen() {
                   </>
                 ) : (
                   <>
-                    <Text style={styles.commitmentDueDate}>Your contribution for this month is due · {nextDueDate}</Text>
+                    <Text style={styles.commitmentDueDate}>Your contribution for this month is due{nextDueDate ? ` · ${nextDueDate}` : ''}</Text>
                     <Button title="Contribute on our website" onPress={openContributePage} style={styles.quickPayButton} />
                   </>
                 )}
