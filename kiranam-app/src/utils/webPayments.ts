@@ -21,7 +21,7 @@ export function campaignWebUrl(campaignId: string): string {
 
 // ?from=app tells the website it was opened from here, so after a successful
 // payment it brings the person straight back to the app (kiranamapp://).
-// #donate opens a campaign page directly on its donate step.
+// Campaign pages open on the campaign details; the person taps Donate Now.
 //
 // #k=<code> is a one-time sign-in code (lasts 60 seconds, works once) so the
 // page opens already signed in as this person — no second sign-in on the
@@ -82,5 +82,5 @@ export function openContributePage(): void {
 }
 
 export function openCampaignWebPage(campaignId: string): void {
-  void openOnWebsite(`${campaignWebUrl(campaignId)}?from=app`, ['donate']);
+  void openOnWebsite(`${campaignWebUrl(campaignId)}?from=app`, []);
 }

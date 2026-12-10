@@ -35,15 +35,6 @@ export function DonateBox({ campaignId, title, remaining, open }: { campaignId: 
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<number | null>(null);
 
-  // The app opens this page with #donate (plus its one-time sign-in code,
-  // which useDonor takes out of the address bar): go straight into the flow.
-  useEffect(() => {
-    if (open && new URLSearchParams(window.location.hash.replace(/^#/, '')).has('donate')) {
-      const t = setTimeout(() => setSheetOpen(true), 0);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
-
   // The flow covers the page; stop the page behind it from scrolling.
   useEffect(() => {
     if (!sheetOpen) return;
