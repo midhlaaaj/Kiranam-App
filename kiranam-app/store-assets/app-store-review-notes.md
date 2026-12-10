@@ -17,7 +17,7 @@ The iOS app does not collect money and contains no payment SDK. Every contributi
 • Profile → "Set monthly contribution" (or "Change monthly contribution") opens kiranam.online/contribute, where the person chooses their monthly amount, pays for the month or sets up autopay.
 • Home → "Contribute on our website" opens the same page when this month's contribution is due.
 • A campaign's "Donate on our website" button opens that campaign's page, kiranam.online/donate/<campaign id>.
-The amount is always chosen on the website, never in the app. The app shows campaign progress, contribution history, receipts, payment reminders and autopay status, and lets people turn autopay off (cancelling collects nothing). Payments made on the website appear in the app automatically.
+The website opens already signed in to the same account through a one-time link (it expires after 60 seconds and works once), so there is no second sign-in; if that link can't be used, the website asks for the phone number and WhatsApp code instead. The amount is always chosen on the website, never in the app. The app shows campaign progress, contribution history, receipts, payment reminders and autopay status, and lets people turn autopay off (cancelling collects nothing). Payments made on the website appear in the app automatically.
 
 WHAT EACH ROLE CAN DO
 Contributor (bottom tabs):

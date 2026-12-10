@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Check, CheckCircle2, RefreshCcw, TriangleAlert } from 'lucide-react';
-import { createClient } from '@/lib/whatsapp/supabase/client';
 import {
   MIN_MONTHLY_AMOUNT,
   MONTHLY_LABEL,
@@ -47,7 +46,7 @@ const APP_LINK = 'kiranamapp://';
 type Busy = null | 'pay' | 'autopay' | 'autopay-off' | 'save';
 
 export function ContributeClient() {
-  const { state, refresh, signOut } = useDonor();
+  const { state, refresh, signOut, client: supabase } = useDonor();
   // undefined = not touched yet (show the saved amount); null = custom box open but empty.
   const [amount, setAmount] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState<Busy>(null);
@@ -80,7 +79,6 @@ export function ContributeClient() {
   }
 
   const { profile, commitment, payments } = state;
-  const supabase = createClient();
   const saved = commitment?.monthlyAmount && commitment.monthlyAmount > 0 ? commitment.monthlyAmount : null;
   const selected = amount === undefined ? (saved ?? RECOMMENDED) : amount;
   const paid = isPaidThisCycle(commitment);

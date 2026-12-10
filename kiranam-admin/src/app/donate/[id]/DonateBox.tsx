@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2 } from 'lucide-react';
-import { createClient } from '@/lib/whatsapp/supabase/client';
 import { formatRupees, payOnce } from '@/lib/donor/actions';
 import { CheckoutCancelled } from '@/lib/donor/razorpay';
 import { DonorSignIn } from '@/components/donor/DonorSignIn';
@@ -28,16 +27,17 @@ const OPTIONS: AmountOption[] = [
  * (label = campaign title, campaignId set), so the campaign's raised total
  * updates through the existing database trigger. */
 export function DonateBox({ campaignId, title, remaining, open }: { campaignId: string; title: string; remaining: number; open: boolean }) {
-  const { state, refresh, signOut } = useDonor();
+  const { state, refresh, signOut, client } = useDonor();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [amount, setAmount] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<number | null>(null);
 
-  // The app opens this page with #donate: go straight into the donate flow.
+  // The app opens this page with #donate (plus its one-time sign-in code,
+  // which useDonor takes out of the address bar): go straight into the flow.
   useEffect(() => {
-    if (open && window.location.hash === '#donate') {
+    if (open && new URLSearchParams(window.location.hash.replace(/^#/, '')).has('donate')) {
       const t = setTimeout(() => setSheetOpen(true), 0);
       return () => clearTimeout(t);
     }
@@ -76,7 +76,7 @@ export function DonateBox({ campaignId, title, remaining, open }: { campaignId: 
     setError(null);
     setBusy(true);
     try {
-      await payOnce(createClient(), state.profile, { amount: selected, label: title, campaignId });
+      await payOnce(client, state.profile, { amount: selected, label: title, campaignId });
       setDone(selected);
       await refresh();
     } catch (e) {
