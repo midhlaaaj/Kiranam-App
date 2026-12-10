@@ -107,11 +107,11 @@ export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
   }
 
   const hLogo = hcfLogo.scaleToFit(200, 60);
-  const rightW = Math.max(hLogo.width, semibold.widthOfTextAtSize('Government of Kerala', 9));
+  // Registration number only — no wording that could read as a government link.
+  const rightW = Math.max(hLogo.width, regular.widthOfTextAtSize('Reg. SRA No. 423/2010', 9));
   const rightX = PAGE_W - MARGIN - rightW;
   page.drawImage(hcfLogo, { x: rightX, y: y - hLogo.height, width: hLogo.width, height: hLogo.height });
-  text('Government of Kerala', rightX, y - hLogo.height - 14, 9, regular, MUTED);
-  text('SRA No. 423/2010', rightX, y - hLogo.height - 27, 9, regular, MUTED);
+  text('Reg. SRA No. 423/2010', rightX, y - hLogo.height - 14, 9, regular, MUTED);
 
   // ── Details table.
   y = leftY - 24;

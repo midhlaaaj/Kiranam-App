@@ -64,7 +64,8 @@ export default function TermsScreen() {
         </Section>
 
         <Section title="5. Contributions">
-          Contributions you make through the app are voluntary and, except where
+          Contributions you make through Kiranam — in the app or on our website,
+          kiranam.online — are voluntary and, except where
           required by law or in case of a processing error, are non-refundable
           once completed. If you believe a contribution was made in error or
           processed incorrectly, contact us within 7 days at

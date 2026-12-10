@@ -296,7 +296,7 @@
       "noGifts": "No contributions yet",
       "openInAdmin": "Open in admin",
       "optedOut": "Opted out of WhatsApp",
-      "optedOutHint": "Turned off WhatsApp messages in the Kiranam app — don't send templates or broadcasts.",
+      "optedOutHint": "Turned off campaign and event updates in the Kiranam app. Broadcasts and Marketing templates are blocked; receipts, reminders and replies still go through.",
       "addTag": "Add tag",
       "removeTag": "Remove tag {name}",
       "addNote": "Add note",

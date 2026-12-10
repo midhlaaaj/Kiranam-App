@@ -5,6 +5,7 @@ import { sendEmailBatch } from '@/lib/email/resend';
 import { newCampaignEmail } from '@/lib/email/templates';
 import { listCommunityRecipients } from './recipients';
 import { getKiranamWhatsApp, KIRANAM_TEMPLATES, mapLimit, templateText } from './whatsapp';
+import { getWhatsappSendBlockReason } from '@/lib/whatsapp/marketing-consent';
 
 const WHATSAPP_CONCURRENCY = 10;
 
@@ -55,14 +56,25 @@ export async function notifyNewCampaign(campaignId: string, adminId: string): Pr
   else if (!template) whatsappSkipped = `template ${KIRANAM_TEMPLATES.newCampaign} not approved`;
   else {
     const headerMediaUrl = await whatsappSafeImage(campaign.cover_image_url);
+    // Campaign news: only people who opted in to updates and haven't paused —
+    // and each send re-checked against the database consent gate (051).
     whatsapp = await mapLimit(
-      recipients.filter((r) => r.phone && !r.paused),
+      recipients.filter((r) => r.phone && !r.paused && r.whatsappUpdatesConsent),
       WHATSAPP_CONCURRENCY,
-      (r) =>
-        wa.send(r.phone!, template, {
+      async (r) => {
+        const blocked = await getWhatsappSendBlockReason({
+          accountId: wa.accountId,
+          phone: r.phone!,
+          templateName: template.name,
+          templateLanguage: template.language,
+          isBroadcast: true,
+        });
+        if (blocked) throw new Error(blocked);
+        await wa.send(r.phone!, template, {
           headerMediaUrl,
           body: [templateText(r.name, 'there', 60), templateText(campaign.title, 'New campaign', 100), description, goalLabel],
-        }),
+        });
+      },
     );
   }
 

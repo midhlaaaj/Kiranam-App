@@ -3,7 +3,9 @@
 Everything here is generated from `_build/` (HTML templates) — edit the text in `_build/frame.html`
 and re-render. The app is iPhone-only (`supportsTablet` is off), so no iPad screenshots are needed.
 
-## Screenshot captions (same on both stores)
+## Screenshot captions
+
+Google Play (unchanged — Android takes payments in the app):
 
 | # | File | Headline | Subtext |
 |---|---|---|---|
@@ -11,6 +13,18 @@ and re-render. The app is iPhone-only (`supportsTablet` is off), so no iPad scre
 | 2 | `02-login` | Sign in with just your phone number | A one-time code arrives on WhatsApp. Works with mobile numbers from India and abroad. |
 | 3 | `03-home` | Your monthly giving, at a glance | Set an amount, change it any time and keep every contribution in one place. |
 | 4 | `04-campaigns` | Back the causes you care about | Follow each campaign's progress and give in a few taps. |
+
+App Store — the iPhone app takes NO payments (contributions are made on kiranam.online in Safari),
+so no caption may describe giving inside the app. Splash and login screens are not allowed as screenshots
+(Guideline 2.3.3) — use in-use screens only, retaken from the iOS build after the payment changes:
+
+| # | Screen | Headline | Subtext |
+|---|---|---|---|
+| 1 | Home (signed in, monthly amount set) | Your monthly giving, at a glance | See what's due, when it's due, and every contribution you've made. |
+| 2 | Campaigns list | Follow the causes you care about | See each campaign's goal and how close it is. |
+| 3 | Campaign detail | Watch every campaign grow | Photos, updates and progress — donate on our website. |
+| 4 | History / receipt | A receipt for every contribution | Your full contribution history, with receipts to download. |
+| 5 | Events | Join Kiranam events | Upcoming events and how to take part. |
 
 ## Files
 
@@ -31,7 +45,7 @@ and re-render. The app is iPhone-only (`supportsTablet` is off), so no iPad scre
 
 - **Name (30):** Karunya Kiranam
 - **Subtitle (30):** Monthly giving & campaigns
-- **Promotional text (170):** Set a monthly contribution, back active campaigns, join events and keep a receipt for every contribution — sign in with your phone number, from India or abroad.
+- **Promotional text (170):** Follow Karunya Kiranam campaigns, get reminders for your monthly contribution, join events and keep every receipt in one place.
 - **Keywords (100):** donate,charity,giving,donation,kerala,campaigns,receipts,volunteer,foundation,monthly,events,80G
 - **Category:** Lifestyle (secondary: Social Networking is not recommended; Finance only if asked)
 - **Support URL:** https://kiranam.online  ·  **Privacy policy URL:** https://kiranam.online/legal/privacy
@@ -39,19 +53,22 @@ and re-render. The app is iPhone-only (`supportsTablet` is off), so no iPad scre
 
   Karunya Kiranam is the giving app of Health Care Foundation, a registered charitable organisation in Kerala.
 
-  Choose a monthly amount, give to active campaigns, and keep a clear record of everything you have contributed — all in one place.
+  Follow the foundation's campaigns, keep track of your monthly contribution, and keep a clear record of everything you have given — all in one place.
 
   WHAT YOU CAN DO
-  • Set a monthly contribution and change it any time
-  • Give to a specific campaign and watch its progress
+  • See your monthly contribution, when it's due, and get reminders
+  • Follow each campaign's goal, photos and progress
   • See upcoming events and how to take part
   • Keep a full history of your contributions and download a receipt for each one
-  • Get reminders and updates on WhatsApp or in the app — you choose
+  • Choose whether to get campaign and event updates on WhatsApp or as notifications — off unless you turn them on
   • Apply to become a coordinator and support contributors in your community
+
+  CONTRIBUTIONS ARE MADE ON OUR WEBSITE
+  The app does not take payments. To set your monthly amount, pay for the month, set up autopay or donate to a campaign, the app opens kiranam.online in Safari. Payments there are handled by Razorpay; we never see or store your card or UPI details. Payments made on the website appear in the app automatically.
 
   SIMPLE AND SAFE
   • Sign in with your phone number — we send a one-time code on WhatsApp. Mobile numbers from India and other countries are supported.
-  • Payments are handled by Razorpay; we never see or store your card or UPI details
+  • Turn off autopay any time from Profile
   • You can delete your account and data from Profile → Delete Account
 
   Health Care Foundation is approved under Section 80G of the Income Tax Act, 1961, so contributions may be eligible for a tax deduction, subject to the conditions of the Act.
@@ -59,7 +76,7 @@ and re-render. The app is iPhone-only (`supportsTablet` is off), so no iPad scre
   Questions? support@kiranam.online
 
 - **What's New (1.2.0):** Sign in now works with mobile numbers from outside India. Smaller, faster profile photo uploads. Referral invitations now remind people to enter the code when they sign up.
-- **App Review notes:** Sign in with the demo number from `play-store-listing.md` → "App access" (fixed OTP, no WhatsApp message is sent). Payments use Razorpay; please do not complete a real payment.
+- **App Review notes:** see `app-store-review-notes.md` (paste into App Store Connect → App Review Information → Notes).
 
 ## Before you submit — read this
 

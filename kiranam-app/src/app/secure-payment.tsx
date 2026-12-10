@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, StatusBar, Alert } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/Button';
 import { Lock } from 'lucide-react-native';
@@ -8,8 +8,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { formatMoney } from '@/utils/format';
 import { friendlyError } from '@/utils/errors';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
 
-export default function SecurePaymentScreen() {
+// iPhone takes no payments in the app (they happen on kiranam.online), so this
+// screen is unreachable there — an old push or deep link lands on Home instead.
+export default function SecurePaymentScreenRoute() {
+  if (PAYMENTS_ON_WEBSITE) return <Redirect href="/" />;
+  return <SecurePaymentScreen />;
+}
+
+function SecurePaymentScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { makeRazorpayPayment } = useApp();

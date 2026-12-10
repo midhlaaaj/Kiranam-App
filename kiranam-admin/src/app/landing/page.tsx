@@ -58,7 +58,7 @@ export default function LandingPage() {
 
       <footer className="px-4 pb-8 sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-3 border-t border-white/15 pt-6 text-sm sm:flex-row sm:justify-between">
-          <p className={styles.meta}>Reg. SRA No. 423/2010, Government of Kerala</p>
+          <p className={styles.meta}>Reg. SRA No. 423/2010</p>
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 gap-y-1 font-medium">
             <Link href="/legal/privacy" className={styles.footLink}>Privacy</Link>
             <Link href="/legal/terms" className={styles.footLink}>Terms</Link>

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert,
 import { Search, ChevronRight, MessageSquare, Mail } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
 
 interface FaqItem {
   id: number;
@@ -14,13 +15,22 @@ export default function SupportScreen() {
   const [openFaqId, setOpenFaqId] = useState<number | null>(0); // Default open 0 as in mockup
   const [searchQuery, setSearchQuery] = useState('');
 
-  const faqs: FaqItem[] = [
-    { id: 0, q: 'Why did my payment fail?', a: 'Usually a bank decline or network issue. Try again, or use a different payment method.' },
-    { id: 1, q: 'How do I change my monthly amount?', a: 'Go to Profile → Contribution Settings and tap Update next to your current amount.' },
-    { id: 2, q: 'Can I pause my contributions?', a: 'Yes — tap "Pause my contributions" in your Profile. You can resume anytime.' },
-    { id: 3, q: 'How do I contact my coordinator?', a: 'Reach out via Support chat below and our team will connect you.' },
-    { id: 4, q: 'Is my payment information secure?', a: 'All payments are processed securely by Razorpay. We never store card details.' },
-  ];
+  // iPhone: contributions are made on kiranam.online, not in the app.
+  const faqs: FaqItem[] = PAYMENTS_ON_WEBSITE
+    ? [
+        { id: 0, q: 'Why did my payment fail?', a: 'Usually a bank decline or network issue. Try again on our website, kiranam.online, or use a different payment method.' },
+        { id: 1, q: 'How do I change my monthly amount?', a: 'Go to Profile → Contribution Settings and tap "Change monthly contribution". It opens our website, kiranam.online, where you sign in with the same phone number.' },
+        { id: 2, q: 'Can I pause my contributions?', a: 'Yes — tap "Pause my contributions" in your Profile. You can resume anytime.' },
+        { id: 3, q: 'How do I contact my coordinator?', a: 'Reach out via Support chat below and our team will connect you.' },
+        { id: 4, q: 'Is my payment information secure?', a: 'Payments on our website are processed securely by Razorpay. We never store card details.' },
+      ]
+    : [
+        { id: 0, q: 'Why did my payment fail?', a: 'Usually a bank decline or network issue. Try again, or use a different payment method.' },
+        { id: 1, q: 'How do I change my monthly amount?', a: 'Go to Profile → Contribution Settings and tap Update next to your current amount.' },
+        { id: 2, q: 'Can I pause my contributions?', a: 'Yes — tap "Pause my contributions" in your Profile. You can resume anytime.' },
+        { id: 3, q: 'How do I contact my coordinator?', a: 'Reach out via Support chat below and our team will connect you.' },
+        { id: 4, q: 'Is my payment information secure?', a: 'All payments are processed securely by Razorpay. We never store card details.' },
+      ];
 
   const handleToggleFaq = (id: number) => {
     setOpenFaqId(openFaqId === id ? null : id);

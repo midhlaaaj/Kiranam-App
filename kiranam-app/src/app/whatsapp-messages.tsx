@@ -1,41 +1,65 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Switch, Alert } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Switch, Alert, AppState, Linking, Platform } from 'react-native';
+import { WhatsappMessagesAndroid } from '@/components/messages/WhatsappMessagesAndroid';
+import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '@/context/AppContext';
 import { friendlyError } from '@/utils/errors';
 
-// What people agree to on WhatsApp. Linked from the sign-up notice (signed out:
-// information only) and from Profile → Messages (signed in: also holds the
-// switch for campaign and event updates). Keep it in step with the Privacy
-// Policy and with what the admin panel actually sends.
-export default function WhatsappMessagesScreen() {
-  const router = useRouter();
-  const { isLoggedIn, whatsappUpdates, setWhatsappUpdates } = useApp();
-  const [busy, setBusy] = useState(false);
+// Android keeps the screen exactly as it shipped (one WhatsApp switch).
+export default function WhatsappMessagesRoute() {
+  return Platform.OS === 'ios' ? <WhatsappMessagesIos /> : <WhatsappMessagesAndroid />;
+}
 
-  const save = async (on: boolean) => {
-    setBusy(true);
+// iPhone (App Store Guidelines 4.5.4 / 5.1.1): what we send on WhatsApp and as
+// app notifications, with two switches for campaign and event updates and
+// one-tap opt-out. Linked from the sign-up screen (signed out: information
+// only) and from Profile → Messages. Keep it in step with the Privacy Policy
+// and with what the admin panel actually sends.
+function WhatsappMessagesIos() {
+  const router = useRouter();
+  const { isLoggedIn, whatsappUpdates, setWhatsappUpdates, pushUpdates, setPushUpdates } = useApp();
+  const [busyWhatsapp, setBusyWhatsapp] = useState(false);
+  const [busyPush, setBusyPush] = useState(false);
+  const [pushPermissionDenied, setPushPermissionDenied] = useState(false);
+
+  const checkPermission = useCallback(async () => {
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      setPushPermissionDenied(status === 'denied');
+    } catch {
+      setPushPermissionDenied(false);
+    }
+  }, []);
+
+  // Re-check when coming back from the phone's Settings.
+  useEffect(() => {
+    const first = setTimeout(checkPermission, 0);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkPermission();
+    });
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
+  }, [checkPermission]);
+
+  // One tap either way — no "are you sure?" when turning updates off.
+  const toggleWhatsapp = async (on: boolean) => {
+    setBusyWhatsapp(true);
     const { error } = await setWhatsappUpdates(on);
-    setBusy(false);
+    setBusyWhatsapp(false);
     if (error) Alert.alert('Could not update', friendlyError(error));
   };
 
-  // Turning updates on needs no confirmation; turning them off does.
-  const handleToggle = (on: boolean) => {
-    if (on) {
-      save(true);
-      return;
-    }
-    Alert.alert(
-      'Turn off campaign and event updates?',
-      "You won't get WhatsApp messages about Kiranam campaigns and events. Login codes, payment receipts and payment reminders will still be sent. You can turn updates back on here anytime.",
-      [
-        { text: 'Keep them on', style: 'cancel' },
-        { text: 'Turn off', style: 'destructive', onPress: () => save(false) },
-      ]
-    );
+  const togglePush = async (on: boolean) => {
+    setBusyPush(true);
+    const { error } = await setPushUpdates(on);
+    setBusyPush(false);
+    if (error) Alert.alert('Could not update', friendlyError(error));
+    else if (on) checkPermission();
   };
 
   return (
@@ -50,7 +74,7 @@ export default function WhatsappMessagesScreen() {
         >
           <ArrowLeft size={20} color="#0C0C0D" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>WhatsApp messages</Text>
+        <Text style={styles.headerTitle}>Messages</Text>
         <View style={styles.placeholder} />
       </View>
 
@@ -66,12 +90,16 @@ export default function WhatsappMessagesScreen() {
           Only Kiranam, run by Health Care Foundation, Kozhikode, from our official WhatsApp Business number.
         </Section>
 
-        <Section title="What we send">
+        <Section title="Always sent">
           {'•'} Login codes, so you can sign in.{'\n'}
           {'•'} Receipts for the payments you make.{'\n'}
-          {'•'} Reminders about your monthly contribution: a few days before it is due, and on the due date.{'\n'}
-          {'•'} Reminders and updates about Kiranam campaigns you can support.{'\n'}
-          {'•'} Reminders and invitations for Kiranam events.
+          {'•'} Reminders about your monthly contribution: a few days before it is due, and on the due date.
+        </Section>
+
+        <Section title="Only if you turn them on">
+          {'•'} Updates about Kiranam campaigns you can support.{'\n'}
+          {'•'} Invitations and news about Kiranam events.{'\n'}
+          You choose separately whether these come on WhatsApp and as app notifications.
         </Section>
 
         <Section title="What we never send">
@@ -81,29 +109,61 @@ export default function WhatsappMessagesScreen() {
         </Section>
 
         {isLoggedIn && (
-          <View style={styles.settingCard}>
-            <View style={styles.settingText}>
-              <Text style={styles.settingTitle}>Campaign and event updates</Text>
-              <Text style={styles.settingSubtitle}>
-                {whatsappUpdates ? 'On. You get news about Kiranam campaigns and events.' : 'Off. You only get login codes, receipts and payment reminders.'}
-              </Text>
+          <>
+            <Text style={styles.groupTitle}>Campaign &amp; event updates</Text>
+            <Text style={styles.groupSubtitle}>
+              Get notifications about new campaigns, events and news from Health Care Foundation. You can turn this off
+              anytime.
+            </Text>
+            <View style={styles.settingCard}>
+              <View style={styles.settingRow}>
+                <View style={styles.settingText}>
+                  <Text style={styles.settingTitle}>WhatsApp</Text>
+                  <Text style={styles.settingSubtitle}>{whatsappUpdates ? 'On' : 'Off'}</Text>
+                </View>
+                <Switch
+                  value={whatsappUpdates}
+                  onValueChange={toggleWhatsapp}
+                  disabled={busyWhatsapp}
+                  trackColor={{ true: '#EC2028', false: '#D8D5D0' }}
+                  thumbColor="#FFFFFF"
+                  accessibilityLabel="Campaign and event updates on WhatsApp"
+                />
+              </View>
+              <View style={[styles.settingRow, styles.settingRowBorder]}>
+                <View style={styles.settingText}>
+                  <Text style={styles.settingTitle}>App notifications</Text>
+                  <Text style={styles.settingSubtitle}>{pushUpdates ? 'On' : 'Off'}</Text>
+                </View>
+                <Switch
+                  value={pushUpdates}
+                  onValueChange={togglePush}
+                  disabled={busyPush}
+                  trackColor={{ true: '#EC2028', false: '#D8D5D0' }}
+                  thumbColor="#FFFFFF"
+                  accessibilityLabel="Campaign and event updates as app notifications"
+                />
+              </View>
+              {pushUpdates && pushPermissionDenied && (
+                <View style={styles.permissionNote}>
+                  <Text style={styles.permissionNoteText}>
+                    Notifications are turned off for Karunya Kiranam in your phone&apos;s settings, so these won&apos;t
+                    appear until you allow them.
+                  </Text>
+                  <TouchableOpacity onPress={() => Linking.openSettings()} accessibilityRole="button" hitSlop={8}>
+                    <Text style={styles.permissionNoteLink}>Open Settings</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
-            <Switch
-              value={whatsappUpdates}
-              onValueChange={handleToggle}
-              disabled={busy}
-              trackColor={{ true: '#EC2028', false: '#D8D5D0' }}
-              thumbColor="#FFFFFF"
-              accessibilityLabel="Campaign and event updates"
-            />
-          </View>
+          </>
         )}
 
         <Section title="Your choices">
-          You can turn off campaign and event updates at any time with the switch on this page (Profile → Messages →
-          WhatsApp news and events). Login codes, receipts and
-          payment reminders continue while you have an account, because they are part of how the app works. Deleting
-          your account (Profile → Delete Account) stops all messages.
+          You can turn campaign and event updates on or off at any time on this page (Profile → Messages), separately
+          for WhatsApp and app notifications. Login codes, receipts and payment reminders continue while you have an
+          account, because they are part of how the app works. Deleting your account (Profile → Delete Account) stops
+          all messages.
         </Section>
 
         <Section title="Questions">
@@ -177,14 +237,53 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: 22,
   },
+  groupTitle: {
+    fontFamily: 'Inter-Bold',
+    fontWeight: '700',
+    fontSize: 15,
+    color: '#0C0C0D',
+    marginBottom: 4,
+  },
+  groupSubtitle: {
+    fontFamily: 'Inter',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#7A756E',
+    marginBottom: 10,
+  },
   settingCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    marginBottom: 22,
+  },
+  settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 22,
+    paddingVertical: 14,
+  },
+  settingRowBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E2DD',
+  },
+  permissionNote: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E2DD',
+    paddingVertical: 12,
+    gap: 6,
+  },
+  permissionNoteText: {
+    fontFamily: 'Inter',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#4A4642',
+  },
+  permissionNoteLink: {
+    fontFamily: 'Inter-Bold',
+    fontWeight: '700',
+    fontSize: 13,
+    color: '#EC2028',
   },
   settingText: {
     flex: 1,

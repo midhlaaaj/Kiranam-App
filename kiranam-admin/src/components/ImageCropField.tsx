@@ -167,17 +167,23 @@ export function ImageCropField({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="relative h-[24rem] w-full overflow-hidden rounded-lg bg-black/80 touch-none">
+          {/* The stage has the crop's own aspect ratio, so the crop frame is
+              the whole stage. With "cover" the photo is scaled just enough to
+              fill it: an image already at the target ratio (e.g. a 16:9 cover)
+              fits exactly at zoom 1 with nothing cut off, and a wider or taller
+              one can be dragged to reach every edge. (A fixed-height stage made
+              "cover" scale the photo to the stage's height, so on a phone only
+              the middle of a correctly sized image was selectable.) */}
+          <div
+            className="relative w-full overflow-hidden rounded-lg bg-black/80 touch-none"
+            style={{ aspectRatio: cropTarget.aspect }}
+          >
             {imageSrc && (
               <Cropper
                 image={imageSrc}
                 crop={crop}
                 zoom={zoom}
                 aspect={cropTarget.aspect}
-                // "cover": the crop frame fills the stage and the photo is
-                // scaled to cover it, so every edge of a wide or tall image can
-                // be dragged into the frame. The default "contain" shrank the
-                // frame to the photo's shortest side and left the ends out of reach.
                 objectFit="cover"
                 restrictPosition
                 minZoom={1}

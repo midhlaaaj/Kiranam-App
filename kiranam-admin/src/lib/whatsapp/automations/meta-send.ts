@@ -1,4 +1,5 @@
 import { sendTextMessage, sendTemplateMessage } from '@/lib/whatsapp/whatsapp/meta-api'
+import { getWhatsappSendBlockReason } from '@/lib/whatsapp/marketing-consent'
 import type { InteractiveMessagePayload } from '@/lib/whatsapp/whatsapp/interactive'
 import {
   engineSendInteractiveButtons,
@@ -144,6 +145,19 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
   }
 
   const accessToken = decrypt(config.access_token)
+
+  // Consent gate (migration 051): automations never send a Marketing
+  // template to someone who turned off campaign updates or paused.
+  if (input.kind === 'template') {
+    const blocked = await getWhatsappSendBlockReason({
+      accountId: input.accountId,
+      phone: sanitized,
+      templateName: input.templateName,
+      templateLanguage: input.language,
+      isBroadcast: false,
+    })
+    if (blocked) throw new Error(blocked)
+  }
 
   const attempt = async (phone: string): Promise<string> => {
     if (input.kind === 'template') {

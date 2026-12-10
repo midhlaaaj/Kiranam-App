@@ -11,6 +11,7 @@ import { EditProfileModal } from '@/components/EditProfileModal';
 import { formatMoney } from '@/utils/format';
 import { friendlyError } from '@/utils/errors';
 import { getInitials } from '@/utils/initials';
+import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
 
 export default function ProfileScreen() {
   const tabBarPadding = useTabBarPadding();
@@ -31,6 +32,7 @@ export default function ProfileScreen() {
     signOut,
     deleteAccount,
     whatsappUpdates,
+    pushUpdates,
     updateProfilePhoto,
   } = useApp();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -40,6 +42,13 @@ export default function ProfileScreen() {
 
   const handleToggleAutopay = async () => {
     setAutopayBusy(true);
+    // iPhone can only turn autopay off (cancelling collects nothing); setting
+    // it up happens on the website.
+    if (PAYMENTS_ON_WEBSITE && !isAutopayEnabled) {
+      setAutopayBusy(false);
+      openContributePage();
+      return;
+    }
     const { error } = isAutopayEnabled ? await disableAutopay() : await enableAutopay(commitmentAmount);
     setAutopayBusy(false);
     if (error) Alert.alert('Could not update autopay', friendlyError(error));
@@ -124,18 +133,37 @@ export default function ProfileScreen() {
               <Text style={styles.rowSubtitle}>Monthly commitment</Text>
               <Text style={styles.rowValue}>{hasCommitment ? formatMoney(commitmentAmount) : 'Not set'}</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/choose-amount')} activeOpacity={0.7} hitSlop={12} accessibilityRole="button">
-              <Text style={styles.actionLink}>{hasCommitment ? 'Update' : 'Set up'}</Text>
-            </TouchableOpacity>
+            {!PAYMENTS_ON_WEBSITE && (
+              <TouchableOpacity onPress={() => router.push('/choose-amount')} activeOpacity={0.7} hitSlop={12} accessibilityRole="button">
+                <Text style={styles.actionLink}>{hasCommitment ? 'Update' : 'Set up'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {!contributionPaused && hasCommitment && (
+          {PAYMENTS_ON_WEBSITE && (
+            // iPhone: the amount is chosen and paid on kiranam.online in Safari.
+            <TouchableOpacity
+              style={[styles.paddingRow, styles.rowBorder]}
+              onPress={openContributePage}
+              activeOpacity={0.7}
+              accessibilityRole="link"
+            >
+              <Text style={styles.actionLink}>
+                {hasCommitment ? 'Change monthly contribution' : 'Set monthly contribution'}
+              </Text>
+              <Text style={styles.rowSubtitle}>Opens our website, kiranam.online</Text>
+            </TouchableOpacity>
+          )}
+
+          {!contributionPaused && hasCommitment && (!PAYMENTS_ON_WEBSITE || isAutopayEnabled) && (
             <TouchableOpacity style={[styles.paddingRow, styles.rowBorder]} onPress={handleToggleAutopay} activeOpacity={0.7} disabled={autopayBusy}>
               <Text style={styles.actionLink}>
                 {autopayBusy ? 'Working…' : isAutopayEnabled ? 'Turn off Autopay' : 'Turn on Autopay'}
               </Text>
               {isAutopayEnabled && mandateStatus && mandateStatus !== 'authenticated' && mandateStatus !== 'active' && (
-                <Text style={styles.mandateWarningText}>Mandate {mandateStatus} — tap to fix</Text>
+                <Text style={styles.mandateWarningText}>
+                  {PAYMENTS_ON_WEBSITE ? `Mandate ${mandateStatus} — set it up again on our website` : `Mandate ${mandateStatus} — tap to fix`}
+                </Text>
               )}
             </TouchableOpacity>
           )}
@@ -161,11 +189,11 @@ export default function ProfileScreen() {
             activeOpacity={0.7}
             onPress={() => router.push('/whatsapp-messages')}
             accessibilityRole="button"
-            accessibilityLabel={`WhatsApp news and events, ${whatsappUpdates ? 'on' : 'off'}`}
+            accessibilityLabel={PAYMENTS_ON_WEBSITE ? `Campaign and event updates, ${whatsappUpdates || pushUpdates ? 'on' : 'off'}` : `WhatsApp news and events, ${whatsappUpdates ? 'on' : 'off'}`}
           >
-            <Text style={styles.actionRowText}>WhatsApp news and events</Text>
+            <Text style={styles.actionRowText}>{PAYMENTS_ON_WEBSITE ? 'Campaign & event updates' : 'WhatsApp news and events'}</Text>
             <View style={styles.updatesStatus}>
-              <Text style={styles.updatesStatusText}>{whatsappUpdates ? 'On' : 'Off'}</Text>
+              <Text style={styles.updatesStatusText}>{(PAYMENTS_ON_WEBSITE ? whatsappUpdates || pushUpdates : whatsappUpdates) ? 'On' : 'Off'}</Text>
               <ChevronRight size={16} color="#D8D5D0" />
             </View>
           </TouchableOpacity>

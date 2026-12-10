@@ -448,7 +448,7 @@ export function ContactDetailView({
                 )}
                 {contact.whatsapp_consent === false && (
                   <span className="inline-flex h-8 items-center rounded-full bg-destructive/10 px-3 text-xs font-semibold text-destructive">
-                    Opted out of WhatsApp
+                    Opted out of campaign updates
                   </span>
                 )}
                 <Button
@@ -722,6 +722,8 @@ export function ContactDetailView({
       open={templatePickerOpen}
       onOpenChange={setTemplatePickerOpen}
       onSelect={handleSendTemplate}
+      contactName={contact?.name}
+      marketingBlocked={contact?.whatsapp_consent === false}
     />
     </>
   );

@@ -8,6 +8,7 @@ import {
   phoneVariants,
   isRecipientNotAllowedError,
 } from '@/lib/whatsapp/whatsapp/phone-utils'
+import { getWhatsappSendBlockReason } from '@/lib/whatsapp/marketing-consent'
 
 /** "₹{{2}}" in the template body + a value that already starts with "₹" would
  * send "₹₹100" — drop the value's own sign wherever the body supplies one. */
@@ -38,11 +39,25 @@ export async function sendBroadcastMessage(opts: {
   template: MessageTemplate | null
   params: string[]
   messageParams?: SendTimeParams
+  /** Account the broadcast is sent from — required for the consent check. */
+  accountId: string
   /** When set, a successful send is also saved to the recipient's inbox thread. */
   inboxAccountId?: string
 }): Promise<BroadcastSendResult> {
   const sanitized = sanitizePhoneForMeta(opts.phone)
   if (!isValidE164(sanitized)) return { ok: false, error: 'Invalid phone number format' }
+
+  // Server-side, per recipient: never trust the list the caller posted. People
+  // who turned off campaign updates (or paused) are refused here, whatever
+  // path the broadcast came from (migration 051).
+  const blocked = await getWhatsappSendBlockReason({
+    accountId: opts.accountId,
+    phone: sanitized,
+    templateName: opts.templateName,
+    templateLanguage: opts.language,
+    isBroadcast: true,
+  })
+  if (blocked) return { ok: false, error: blocked }
 
   const bodyText = opts.template?.body_text
   const params = dropDuplicateRupeeSigns(bodyText, opts.params)

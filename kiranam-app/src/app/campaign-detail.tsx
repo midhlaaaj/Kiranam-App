@@ -11,6 +11,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatMoney } from '@/utils/format';
 import { shareWithCoverImage } from '@/utils/share';
 import { campaignShareMessage } from '@/utils/links';
+import { PAYMENTS_ON_WEBSITE, openCampaignWebPage } from '@/utils/webPayments';
 
 export default function CampaignDetailScreen() {
   const router = useRouter();
@@ -149,13 +150,19 @@ export default function CampaignDetailScreen() {
 
       {/* Sticky Bottom Actions Container */}
       <View style={[styles.stickyFooter, { paddingBottom: 20 + insets.bottom }]}>
-        <Button
-          title="Donate Now"
-          onPress={() => router.push({
-            pathname: '/choose-amount',
-            params: { campaignId: campaign.id, campaignTitle: campaign.title }
-          })}
-        />
+        {PAYMENTS_ON_WEBSITE ? (
+          // iPhone: donations are made on the campaign's page on kiranam.online,
+          // opened in Safari — the app takes no payments.
+          <Button title="Donate on our website" onPress={() => openCampaignWebPage(campaign.id)} />
+        ) : (
+          <Button
+            title="Donate Now"
+            onPress={() => router.push({
+              pathname: '/choose-amount',
+              params: { campaignId: campaign.id, campaignTitle: campaign.title }
+            })}
+          />
+        )}
       </View>
     </SafeAreaView>
   );

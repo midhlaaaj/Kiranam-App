@@ -5,6 +5,7 @@ import { useApp, PaymentRecord } from '@/context/AppContext';
 import { ArrowLeft, ChevronRight, ShieldCheck } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney } from '@/utils/format';
+import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
 
 export default function CoordinatorPaymentHistoryScreen() {
   const router = useRouter();
@@ -21,13 +22,21 @@ export default function CoordinatorPaymentHistoryScreen() {
     Alert.alert(
       'Payment failed',
       `Your ${formatMoney(item.amount)} payment for "${item.label}" on ${item.date} didn't go through — usually a bank decline or network issue.`,
-      [
-        { text: 'Dismiss', style: 'cancel' },
-        {
-          text: 'Try again',
-          onPress: () => router.push({ pathname: '/secure-payment', params: { amount: item.amount, label: item.label } }),
-        },
-      ]
+      PAYMENTS_ON_WEBSITE
+        ? // iPhone takes no payments in the app; retrying happens on the website.
+          item.label === 'Monthly Contribution'
+          ? [
+              { text: 'Dismiss', style: 'cancel' },
+              { text: 'Contribute on our website', onPress: openContributePage },
+            ]
+          : [{ text: 'OK' }]
+        : [
+            { text: 'Dismiss', style: 'cancel' },
+            {
+              text: 'Try again',
+              onPress: () => router.push({ pathname: '/secure-payment', params: { amount: item.amount, label: item.label } }),
+            },
+          ]
     );
   };
 

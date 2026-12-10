@@ -6,6 +6,7 @@ import { useApp, PaymentRecord } from '@/context/AppContext';
 import { Bell, ChevronRight, ShieldCheck } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney } from '@/utils/format';
+import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
 
 export default function HistoryScreen() {
   const tabBarPadding = useTabBarPadding();
@@ -32,6 +33,20 @@ export default function HistoryScreen() {
           label: item.label
         }
       });
+      return;
+    }
+    if (PAYMENTS_ON_WEBSITE) {
+      // iPhone takes no payments in the app; retrying happens on the website.
+      Alert.alert(
+        'Payment failed',
+        `Your ${formatMoney(item.amount)} payment for "${item.label}" on ${item.date} didn't go through — usually a bank decline or network issue.`,
+        item.label === 'Monthly Contribution'
+          ? [
+              { text: 'Dismiss', style: 'cancel' },
+              { text: 'Contribute on our website', onPress: openContributePage },
+            ]
+          : [{ text: 'OK' }]
+      );
       return;
     }
     Alert.alert(

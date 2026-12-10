@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/Button';
 import { markRejectionAcknowledged } from '@/utils/coordinatorRouting';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
 
 // Reached (once per rejected application) via resolvePostAuthRoute/
 // checkFreshRejection — for both a fresh coordinator-only signup and an
@@ -54,7 +55,7 @@ export default function CoordinatorRejectedScreen() {
         await markRejectionAcknowledged(uid, applicationId);
       }
       router.replace(
-        hasCommitment
+        hasCommitment || PAYMENTS_ON_WEBSITE
           ? '/(tabs)/home'
           // Without `onboarding: '1'`, choose-amount's Save button treats this
           // as "editing an existing commitment" and does router.back() — which

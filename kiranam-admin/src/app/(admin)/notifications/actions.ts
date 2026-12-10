@@ -42,16 +42,18 @@ export async function sendAnnouncement(_prevState: SendState, formData: FormData
   }
   if (ids.length === 0) return { error: 'There is nobody to send to yet.', values };
 
-  // notify() (not a plain bulk insert) so each recipient also gets a push via
-  // the shared send-push-notification Edge Function. Sent in small batches,
-  // and every outcome is counted — a single failure must not be reported as
-  // "nothing sent" when most people already received it.
+  // notify_broadcast() (migration 050): everyone gets the in-app notification,
+  // but only people who opted in to "Campaign & event updates → App
+  // notifications" also get a push (Guideline 4.5.4 — broadcasts are
+  // promotional). Sent in small batches, and every outcome is counted — a
+  // single failure must not be reported as "nothing sent" when most people
+  // already received it.
   const failedIds: string[] = [];
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
     const batch = ids.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
       batch.map((profileId) =>
-        supabase.rpc('notify', { p_profile_id: profileId, p_title: title, p_body: body, p_category: 'broadcast' })
+        supabase.rpc('notify_broadcast', { p_profile_id: profileId, p_title: title, p_body: body })
       )
     );
     results.forEach((r, j) => {

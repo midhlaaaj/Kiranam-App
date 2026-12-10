@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Href } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
 
 const welcomeSeenKey = (uid: string) => `kiranam.volunteerWelcomeSeen.${uid}`;
 const rejectionSeenKey = (uid: string) => `kiranam.rejectionAckedApplicationId.${uid}`;
@@ -76,7 +77,8 @@ export async function resolveApprovedCoordinatorRoute(uid: string): Promise<Href
     .maybeSingle();
   if (commitmentError) throw new Error(commitmentError.message);
 
-  if (!commitment) {
+  // iPhone: the monthly amount is set on the website, never in the app.
+  if (!commitment && !PAYMENTS_ON_WEBSITE) {
     return { pathname: '/choose-amount', params: { onboarding: '1', role: 'coordinator' } };
   }
   return '/(coordinator-tabs)/dashboard';

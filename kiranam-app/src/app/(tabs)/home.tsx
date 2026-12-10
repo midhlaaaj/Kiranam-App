@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney, getGreeting } from '@/utils/format';
 import { shareWithCoverImage } from '@/utils/share';
 import { eventShareMessage } from '@/utils/links';
+import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
 
 function SkeletonBlock({ style }: { style: any }) {
   const [opacity] = useState(() => new Animated.Value(0.35));
@@ -72,7 +73,11 @@ export default function HomeScreen() {
   };
 
   const setupSteps = [
-    { key: 'amount', label: 'Set your monthly amount', done: hasCommitment, onPress: () => router.push('/choose-amount') },
+    // iPhone: the amount is chosen on the website — the commitment card above
+    // links there, so no in-app "set your amount" step.
+    ...(PAYMENTS_ON_WEBSITE
+      ? []
+      : [{ key: 'amount', label: 'Set your monthly amount', done: hasCommitment, onPress: () => router.push('/choose-amount') }]),
     { key: 'photo', label: 'Add a profile photo', done: !!userAvatarUrl, onPress: () => router.push('/(tabs)/profile') },
     { key: 'email', label: 'Add your email', done: !!userEmail, onPress: () => router.push('/(tabs)/profile') },
   ];
@@ -151,6 +156,41 @@ export default function HomeScreen() {
               <SkeletonBlock style={styles.skeletonDueDate} />
               <SkeletonBlock style={styles.skeletonButton} />
             </>
+          ) : PAYMENTS_ON_WEBSITE ? (
+            // iPhone: reminder only — the app takes no payments; contributing
+            // happens on kiranam.online in Safari.
+            hasCommitment ? (
+              <>
+                <Text style={styles.commitmentAmount}>
+                  {formatMoney(commitmentAmount)}
+                  <Text style={styles.commitmentUnit}> /month</Text>
+                </Text>
+                {isPaidThisCycle || autopayHealthy ? (
+                  <>
+                    <Text style={styles.commitmentDueDate}>
+                      {autopayHealthy && !isPaidThisCycle ? `Autopay active · Next charge ${nextDueDate}` : `Next due ${nextDueDate}`}
+                    </Text>
+                    <View style={styles.paidBadgeButton}>
+                      <Check size={16} color="#FFFFFF" strokeWidth={3} />
+                      <Text style={styles.paidBadgeButtonText}>
+                        {isPaidThisCycle ? 'Thank you, paid for this month' : 'Autopay is on'}
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.commitmentDueDate}>Your contribution for this month is due · {nextDueDate}</Text>
+                    <Button title="Contribute on our website" onPress={openContributePage} style={styles.quickPayButton} />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <Text style={styles.commitmentAmount}>Not set yet</Text>
+                <Text style={styles.commitmentDueDate}>Choose a monthly contribution on our website.</Text>
+                <Button title="Contribute on our website" onPress={openContributePage} style={styles.quickPayButton} />
+              </>
+            )
           ) : hasCommitment ? (
             <>
               <Text style={styles.commitmentAmount}>

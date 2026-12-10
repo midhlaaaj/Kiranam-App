@@ -27,10 +27,17 @@ const MAIN_HOSTS = ['kiranam.online', 'www.kiranam.online'];
 const MAIN_ORIGIN = 'https://www.kiranam.online';
 const LANDING_PATH = '/landing';
 
+// Donor pages: monthly contributions and campaign donations. The iPhone app
+// links here because the iOS app takes no payments itself.
+function isDonorPath(pathname: string) {
+  return pathname === '/contribute' || pathname === '/donate' || pathname.startsWith('/donate/');
+}
+
 function isPublicSitePath(pathname: string) {
   return (
     pathname === '/' ||
     pathname === '/join' ||
+    isDonorPath(pathname) ||
     pathname.startsWith('/legal/') ||
     pathname.startsWith('/auth/')
   );
@@ -79,7 +86,7 @@ export async function proxy(request: NextRequest) {
     if (pathname === LANDING_PATH) {
       return NextResponse.redirect(`${MAIN_ORIGIN}/${search}`, 308);
     }
-    if (pathname === '/join' || pathname.startsWith('/legal/')) {
+    if (pathname === '/join' || pathname.startsWith('/legal/') || isDonorPath(pathname)) {
       return NextResponse.redirect(`${MAIN_ORIGIN}${pathname}${search}`, 308);
     }
   }

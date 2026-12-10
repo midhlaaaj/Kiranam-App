@@ -44,6 +44,7 @@ import {
 } from '@/lib/whatsapp/whatsapp/phone-utils';
 import type { MessageTemplate } from '@/types/whatsapp';
 import { isMessageTemplate } from '@/lib/whatsapp/whatsapp/template-row-guard';
+import { getWhatsappSendBlockReason } from '@/lib/whatsapp/marketing-consent';
 
 const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
 const VALID_MESSAGE_TYPES = [
@@ -335,6 +336,22 @@ export async function sendMessageToConversation(
       );
     }
     templateRow = data ?? null;
+  }
+
+  // Consent gate (migration 051): no Marketing template to someone who turned
+  // off campaign updates or paused. Utility/Authentication templates and
+  // free-form replies are unaffected.
+  if (messageType === 'template') {
+    const blocked = await getWhatsappSendBlockReason({
+      accountId,
+      phone: sanitizedPhone,
+      templateName: templateName!,
+      templateLanguage: templateLanguage || 'en_US',
+      isBroadcast: false,
+    });
+    if (blocked) {
+      throw new SendMessageError('consent_blocked', blocked, 403);
+    }
   }
 
   const attempt = async (phone: string): Promise<string> => {

@@ -13,12 +13,7 @@
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Kiranam uses your photo library to let you set a profile picture.",
-        "LSApplicationQueriesSchemes": [
-          "tez",
-          "phonepe",
-          "paytmmp"
-        ]
+        "NSPhotoLibraryUsageDescription": "Kiranam uses your photo library to let you set a profile picture."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -160,7 +155,17 @@
       ],
       "expo-image",
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keepattributes *Annotation*\n-keepattributes JavascriptInterface\n-keepclassmembers class * {\n    @android.webkit.JavascriptInterface <methods>;\n}\n-dontwarn com.razorpay.**\n-keep class com.razorpay.** { *; }\n-optimizations !method/inlining/*\n-keepclasseswithmembers class * {\n    public void onPayment*(...);\n}\n-keep class proguard.annotation.Keep\n-keep class proguard.annotation.KeepClassMembers\n-dontwarn proguard.annotation.**"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -41,6 +41,19 @@ const SECURITY_HEADERS = [
   },
 ] as const;
 
+const DONOR_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com",
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://api.razorpay.com",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // The receipt PDF reads its fonts/logos from disk at runtime — make sure
   // they ship with the route's serverless function.
@@ -110,6 +123,19 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [...SECURITY_HEADERS],
       },
+      // Donor pages run Razorpay Checkout (script + iframe + API calls), so
+      // they get a CSP that allows Razorpay. Listed after "/:path*" so these
+      // values win for the same header keys.
+      ...["/contribute", "/donate", "/donate/:path*"].map((source) => ({
+        source,
+        headers: [
+          { key: "Content-Security-Policy", value: DONOR_CSP },
+          {
+            key: "Permissions-Policy",
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=()',
+          },
+        ],
+      })),
     ];
   },
 };

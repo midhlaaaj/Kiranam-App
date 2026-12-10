@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { formatMoney, formatDate, getDeviceLocale } from '@/utils/format';
 import { peekPendingReferralCode, clearPendingReferralCode } from '@/utils/referral';
 import { getEdgeFunctionErrorMessage, getRazorpayCheckoutErrorMessage } from '@/utils/errors';
+import { getRazorpayCheckout } from '@/utils/razorpayCheckout';
 
 // Interfaces for our app types
 export interface Campaign {
@@ -112,12 +113,18 @@ interface AppContextType {
     role: 'contributor' | 'coordinator';
     whatsappConsent?: boolean;
     whatsappUpdatesConsent?: boolean;
+    pushUpdatesConsent?: boolean;
     referralCode?: string;
   }) => Promise<{ error: string | null }>;
   /** Optional WhatsApp campaign news/events (broadcasts). Login codes,
    * receipts and reminders are covered by the required consent instead. */
   whatsappUpdates: boolean;
   setWhatsappUpdates: (on: boolean) => Promise<{ error: string | null }>;
+  /** Optional promotional push (admin broadcasts about campaigns, events,
+   * news) — Guideline 4.5.4. Off unless the person opted in. Transactional
+   * pushes (receipts, reminders) are not affected. */
+  pushUpdates: boolean;
+  setPushUpdates: (on: boolean) => Promise<{ error: string | null }>;
   updateName: (fullName: string) => Promise<{ error: string | null }>;
   updateEmail: (email: string) => Promise<{ error: string | null }>;
   updateProfilePhoto: (localUri: string) => Promise<{ error: string | null; url?: string }>;
@@ -316,6 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [mandateStatus, setMandateStatus] = useState<string | null>(null);
   const [contributionPaused, setContributionPausedState] = useState(false);
   const [whatsappUpdates, setWhatsappUpdatesState] = useState(true);
+  const [pushUpdates, setPushUpdatesState] = useState(false);
   const [nextDueDate, setNextDueDateState] = useState('');
   // Raw ISO next_due_date, kept alongside the formatted display string so
   // payment code can compare it to "today" without re-parsing display text.
@@ -377,6 +385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setMandateStatus(null);
     setContributionPausedState(false);
     setWhatsappUpdatesState(true);
+    setPushUpdatesState(false);
     setNextDueDateState('');
     setProfileLoading(false);
   }, []);
@@ -569,6 +578,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUserAvatarUrl(profile.avatar_url || '');
       setPhone(profile.phone ? normalizePhone(profile.phone) : '');
       setWhatsappUpdatesState(profile.whatsapp_updates_consent !== false);
+      setPushUpdatesState(profile.push_updates_consent === true);
     }
 
     const { data: application } = await supabase
@@ -823,6 +833,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role: 'contributor' | 'coordinator';
     whatsappConsent?: boolean;
     whatsappUpdatesConsent?: boolean;
+    pushUpdatesConsent?: boolean;
     referralCode?: string;
   }) => {
     if (!session) return { error: 'Not signed in' };
@@ -844,13 +855,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (error) return { error: error.message };
     setUserName(fields.fullName);
     setPhone(fields.phone);
-    if (fields.whatsappUpdatesConsent !== undefined) {
-      const { error: updatesError } = await supabase
-        .from('profiles')
-        .update({ whatsapp_updates_consent: fields.whatsappUpdatesConsent })
-        .eq('id', session.user.id);
-      if (updatesError) console.error('Failed to save WhatsApp updates choice:', updatesError.message);
-      else setWhatsappUpdatesState(fields.whatsappUpdatesConsent);
+    if (fields.whatsappUpdatesConsent !== undefined || fields.pushUpdatesConsent !== undefined) {
+      const update: { whatsapp_updates_consent?: boolean; push_updates_consent?: boolean } = {};
+      if (fields.whatsappUpdatesConsent !== undefined) update.whatsapp_updates_consent = fields.whatsappUpdatesConsent;
+      if (fields.pushUpdatesConsent !== undefined) update.push_updates_consent = fields.pushUpdatesConsent;
+      const { error: updatesError } = await supabase.from('profiles').update(update).eq('id', session.user.id);
+      if (updatesError) console.error('Failed to save updates choice:', updatesError.message);
+      else {
+        if (fields.whatsappUpdatesConsent !== undefined) setWhatsappUpdatesState(fields.whatsappUpdatesConsent);
+        if (fields.pushUpdatesConsent !== undefined) setPushUpdatesState(fields.pushUpdatesConsent);
+      }
     }
 
     // The only place a contributor gets linked to a coordinator: a valid
@@ -1032,6 +1046,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // single payment captured.
   const enableAutopay = async (amount: number): Promise<{ error: string | null }> => {
     if (!session) return { error: 'Not signed in' };
+    // Android only — the iPhone app takes no payments; autopay is set up on
+    // the website. Checked before any mandate is created server-side.
+    if (Platform.OS !== 'android') return { error: 'Autopay is set up on our website.' };
     try {
       const { data: subData, error: subError } = await supabase.functions.invoke('create-razorpay-subscription', {
         body: { amount },
@@ -1040,9 +1057,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { error: subError ? await getEdgeFunctionErrorMessage(subError) : 'Could not create subscription' };
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const RazorpayCheckout = require('react-native-razorpay').default;
-      const checkoutResult = await RazorpayCheckout.open({
+      const checkoutResult = await getRazorpayCheckout().open({
         key: subData.keyId,
         subscription_id: subData.subscriptionId,
         name: 'Kiranam',
@@ -1117,6 +1132,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { error } = await supabase.from('profiles').update({ whatsapp_updates_consent: on }).eq('id', session.user.id);
     if (error) return { error: error.message };
     setWhatsappUpdatesState(on);
+    return { error: null };
+  };
+
+  const setPushUpdates = async (on: boolean): Promise<{ error: string | null }> => {
+    if (!session) return { error: 'Not signed in' };
+    const { error } = await supabase.from('profiles').update({ push_updates_consent: on }).eq('id', session.user.id);
+    if (error) return { error: error.message };
+    setPushUpdatesState(on);
     return { error: null };
   };
 
@@ -1230,17 +1253,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const makeRazorpayPayment = async (amount: number, label: string, campaignId?: string, allowRepeat?: boolean): Promise<PaymentRecord> => {
     if (!session) throw new Error('Not signed in');
     assertNotAlreadyPaidThisCycle(label, allowRepeat);
+    // Android only — the iOS binary doesn't contain Razorpay (see
+    // react-native.config.js); iOS payments happen on the website.
+    if (Platform.OS !== 'android') throw new Error('Payments are made on our website.');
 
     const { data: orderData, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
       body: { amount, label, campaignId },
     });
     if (orderError || !orderData) throw orderError || new Error('Could not create payment order');
 
-    // Native module — must stay a require(), not a static import, so it's
-    // only touched inside this payment flow rather than at module scope.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const RazorpayCheckout = require('react-native-razorpay').default;
-    const checkoutResult = await RazorpayCheckout.open({
+    // Native module — loaded lazily, only inside this payment flow.
+    const checkoutResult = await getRazorpayCheckout().open({
       key: orderData.keyId,
       amount: orderData.amount,
       currency: orderData.currency,
@@ -1424,6 +1447,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAutopayEnabled, mandateStatus, enableAutopay, disableAutopay,
       contributionPaused, setContributionPaused,
       whatsappUpdates, setWhatsappUpdates,
+      pushUpdates, setPushUpdates,
       nextDueDate, setNextDueDate,
       isPaidThisCycle,
       campaigns,

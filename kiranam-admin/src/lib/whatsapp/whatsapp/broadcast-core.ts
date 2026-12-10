@@ -29,6 +29,7 @@ import {
 import { isMessageTemplate } from '@/lib/whatsapp/whatsapp/template-row-guard';
 import type { MessageTemplate } from '@/types/whatsapp';
 import { findOrCreateContact } from '@/lib/whatsapp/api/v1/contacts';
+import { getWhatsappSendBlockReason } from '@/lib/whatsapp/marketing-consent';
 
 /** Thrown by createBroadcast on a caller-visible failure; route maps it. */
 export class BroadcastError extends Error {
@@ -64,6 +65,8 @@ interface PlannedRecipient {
 
 export interface BroadcastPlan {
   broadcastId: string;
+  /** For the per-recipient consent check (migration 051). */
+  accountId: string;
   templateName: string;
   templateLanguage: string;
   phoneNumberId: string;
@@ -242,6 +245,7 @@ export async function createBroadcast(
 
   return {
     broadcastId: broadcast.id,
+    accountId,
     templateName,
     templateLanguage,
     phoneNumberId: config.phone_number_id,
@@ -274,9 +278,17 @@ export async function deliverBroadcast(
   for (const recipient of plan.planned) {
     const variants = phoneVariants(recipient.phone);
     let sentMessageId: string | null = null;
-    let lastError: string | null = null;
+    // Consent gate (migration 051): opted-out / paused people never get a
+    // broadcast, even if the API caller listed them.
+    let lastError: string | null = await getWhatsappSendBlockReason({
+      accountId: plan.accountId,
+      phone: recipient.phone,
+      templateName: plan.templateName,
+      templateLanguage: plan.templateLanguage,
+      isBroadcast: true,
+    });
 
-    for (const variant of variants) {
+    for (const variant of lastError ? [] : variants) {
       try {
         const result = await sendTemplateMessage({
           phoneNumberId: plan.phoneNumberId,

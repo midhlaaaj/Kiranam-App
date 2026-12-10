@@ -91,8 +91,7 @@ export default function ReceiptScreen() {
           </div>
           <div class="header-right">
             <img class="hcf-logo" src="${HCF_LOGO_DATA_URI}" />
-            <div class="gov-line">Government of Kerala</div>
-            <div class="sra-line">SRA No. 423/2010</div>
+            <div class="gov-line">Reg. SRA No. 423/2010</div>
           </div>
         </div>
 

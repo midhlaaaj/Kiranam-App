@@ -40,6 +40,9 @@ interface TemplatePickerProps {
   onSelect: (template: MessageTemplate, values: TemplateSendValues) => void;
   /** Used to prefill {{1}}, which is almost always the recipient's name. */
   contactName?: string | null;
+  /** The contact turned off campaign & event updates: Marketing templates
+   * can't be sent to them (the server refuses too — migration 051). */
+  marketingBlocked?: boolean;
 }
 
 /** "Hi ___, thanks for…" — the words around a placeholder. */
@@ -94,7 +97,7 @@ function collectVariableSlots(template: MessageTemplate): {
 export function TemplatePicker({
   open,
   onOpenChange,
-  onSelect, contactName }: TemplatePickerProps) {
+  onSelect, contactName, marketingBlocked = false }: TemplatePickerProps) {
   const t = useTranslations("Inbox.templatePicker");
 
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
@@ -162,6 +165,7 @@ export function TemplatePicker({
   }
 
   function pickTemplate(template: MessageTemplate) {
+    if (marketingBlocked && template.category === "Marketing") return;
     const slots = collectVariableSlots(template);
     const noInputsNeeded =
       slots.bodyVars.length === 0 &&
@@ -236,6 +240,12 @@ export function TemplatePicker({
                 />
               </div>
             )}
+            {marketingBlocked && (
+              <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+                This person turned off campaign and event updates in the Kiranam app, so Marketing templates
+                can&apos;t be sent to them. Utility templates (receipts, reminders) still can.
+              </p>
+            )}
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -253,12 +263,17 @@ export function TemplatePicker({
                   const q = query.trim().toLowerCase();
                   return !q || templateDisplayName(tpl.name).toLowerCase().includes(q) || tpl.body_text.toLowerCase().includes(q);
                 })
-                .map((t) => (
+                .map((t) => {
+                const blocked = marketingBlocked && t.category === "Marketing";
+                return (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => pickTemplate(t)}
-                  className="w-full rounded-md border border-border bg-background/50 p-3 text-left transition-colors hover:border-primary/40 hover:bg-popover"
+                  disabled={blocked}
+                  aria-disabled={blocked}
+                  title={blocked ? "Turned off campaign and event updates — can't send Marketing templates" : undefined}
+                  className="w-full rounded-md border border-border bg-background/50 p-3 text-left transition-colors hover:border-primary/40 hover:bg-popover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-background/50"
                 >
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
@@ -281,7 +296,8 @@ export function TemplatePicker({
                     <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                   </div>
                 </button>
-              ))
+                );
+              })
             )}
           </div>
         ) : (

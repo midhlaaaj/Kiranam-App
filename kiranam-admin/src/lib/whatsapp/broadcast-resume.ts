@@ -286,6 +286,7 @@ export async function resumeQueuedBroadcasts(
               phoneNumberId: config.phone_number_id,
               accessToken,
               phone: contact.phone,
+              accountId,
               inboxAccountId: accountId,
               templateName: b.template_name,
               language: b.template_language ?? 'en_US',

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, TextInput, StatusBar, Keyboard, InputAccessoryView, Alert } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/Button';
 import { validateAmount } from '@/utils/validators';
@@ -9,10 +9,18 @@ import { friendlyError } from '@/utils/errors';
 import { ArrowLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
 
 const MIN_AMOUNT = 30;
 
-export default function ChooseAmountScreen() {
+// iPhone takes no payments in the app (they happen on kiranam.online), so this
+// screen is unreachable there — an old push or deep link lands on Home instead.
+export default function ChooseAmountScreenRoute() {
+  if (PAYMENTS_ON_WEBSITE) return <Redirect href="/" />;
+  return <ChooseAmountScreen />;
+}
+
+function ChooseAmountScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { commitmentAmount, setCommitmentAmount, campaigns, hasCommitment, isAutopayEnabled, enableAutopay, disableAutopay } = useApp();

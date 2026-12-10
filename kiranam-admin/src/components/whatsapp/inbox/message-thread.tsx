@@ -1325,6 +1325,7 @@ export function MessageThread({
         onOpenChange={setTemplateModalOpen}
         onSelect={handleSendTemplate}
         contactName={contact?.name}
+        marketingBlocked={contact?.whatsapp_consent === false}
       />
     </div>
   );

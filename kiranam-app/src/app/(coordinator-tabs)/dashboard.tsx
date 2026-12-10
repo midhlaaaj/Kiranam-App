@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney, getGreeting } from '@/utils/format';
 import { referralShareMessage } from '@/utils/links';
+import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
 
 export default function CoordinatorDashboardScreen() {
   const tabBarPadding = useTabBarPadding();
@@ -149,8 +150,11 @@ export default function CoordinatorDashboardScreen() {
                   {formatMoney(commitmentAmount)}
                   <Text style={styles.givingUnit}> /month</Text>
                 </Text>
-                <TouchableOpacity onPress={() => router.push('/choose-amount')} activeOpacity={0.7}>
-                  <Text style={styles.updateLink}>Change</Text>
+                <TouchableOpacity
+                  onPress={() => (PAYMENTS_ON_WEBSITE ? openContributePage() : router.push('/choose-amount'))}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.updateLink}>{PAYMENTS_ON_WEBSITE ? 'Change on website' : 'Change'}</Text>
                 </TouchableOpacity>
               </View>
               <Text style={styles.givingDueDate}>
@@ -160,17 +164,27 @@ export default function CoordinatorDashboardScreen() {
                 <>
                   <View style={styles.paidBadge}>
                     <Check size={15} color="#22A559" strokeWidth={3} />
-                    <Text style={styles.paidBadgeText}>Paid for this cycle</Text>
+                    <Text style={styles.paidBadgeText}>
+                      {PAYMENTS_ON_WEBSITE ? 'Thank you, paid for this month' : 'Paid for this cycle'}
+                    </Text>
                   </View>
-                  <TouchableOpacity onPress={handlePayAgain} activeOpacity={0.7} style={styles.payAgainLink}>
-                    <Text style={styles.payAgainLinkText}>Pay again</Text>
-                  </TouchableOpacity>
+                  {!PAYMENTS_ON_WEBSITE && (
+                    <TouchableOpacity onPress={handlePayAgain} activeOpacity={0.7} style={styles.payAgainLink}>
+                      <Text style={styles.payAgainLinkText}>Pay again</Text>
+                    </TouchableOpacity>
+                  )}
                 </>
               ) : autopayHealthy ? (
                 <View style={styles.autopayBadge}>
                   <Check size={15} color="#FFFFFF" strokeWidth={3} />
                   <Text style={styles.autopayBadgeText}>Autopay active — next charge {nextDueDate}</Text>
                 </View>
+              ) : PAYMENTS_ON_WEBSITE ? (
+                // iPhone: reminder only — contributing happens on kiranam.online.
+                <>
+                  <Text style={styles.givingDueDate}>Your contribution for this month is due.</Text>
+                  <Button title="Contribute on our website" onPress={openContributePage} style={styles.givingButton} />
+                </>
               ) : (
                 <Button
                   title="Quick Pay"
@@ -182,10 +196,14 @@ export default function CoordinatorDashboardScreen() {
           ) : (
             <>
               <Text style={styles.givingAmount}>Not set yet</Text>
-              <Text style={styles.givingDueDate}>Start your own recurring monthly contribution.</Text>
+              <Text style={styles.givingDueDate}>
+                {PAYMENTS_ON_WEBSITE
+                  ? 'Choose your own monthly contribution on our website.'
+                  : 'Start your own recurring monthly contribution.'}
+              </Text>
               <Button
-                title="Set Up Monthly Giving"
-                onPress={() => router.push('/choose-amount')}
+                title={PAYMENTS_ON_WEBSITE ? 'Contribute on our website' : 'Set Up Monthly Giving'}
+                onPress={() => (PAYMENTS_ON_WEBSITE ? openContributePage() : router.push('/choose-amount'))}
                 style={styles.givingButton}
               />
             </>

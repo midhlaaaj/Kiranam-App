@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // Every share (campaigns, events, a coordinator's referral) points at the
 // kiranam.online landing page, which has the store buttons. Change the link
 // or the wording here and every share picks it up.
@@ -30,5 +32,10 @@ export function referralShareMessage(code: string): string {
  * old screen names (e.g. "/(volunteer-tabs)/dashboard"); map them onto the
  * renamed routes so tapping an old push still opens the right screen. */
 export function upgradeLegacyDeepLink(link: string): string {
-  return link.replace(/volunteer/g, 'coordinator');
+  const upgraded = link.replace(/volunteer/g, 'coordinator');
+  // iPhone takes no payments: reminder pushes link to the amount/payment
+  // screens, which don't exist on iOS. Open the home screen instead (index
+  // routes contributors and coordinators to their own home).
+  if (Platform.OS === 'ios' && /^\/(choose-amount|secure-payment)(\?|$)/.test(upgraded)) return '/';
+  return upgraded;
 }

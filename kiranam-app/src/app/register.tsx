@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -12,7 +12,14 @@ import { friendlyError } from '@/utils/errors';
 import { peekPendingReferralCode } from '@/utils/referral';
 import { resolveApprovedCoordinatorRoute } from '@/utils/coordinatorRouting';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Check } from 'lucide-react-native';
+import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
+
+// iPhone shows two consent boxes (App Store Guideline 5.1.1: promotional
+// messages can't be a condition of using the app). Android keeps the notice
+// it shipped with: continuing agrees to Terms, Privacy and WhatsApp messages,
+// and updates can be switched off later in Profile → Messages.
+const CONSENT_CHECKBOXES = Platform.OS === 'ios';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -26,10 +33,13 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [showReferralField, setShowReferralField] = useState(false);
   const [refCode, setRefCode] = useState('');
-  // No tick boxes: the notice under the button says what continuing agrees to
-  // (Terms, Privacy Policy and WhatsApp messages, including campaign and event
-  // updates). Updates can be switched off any time in Profile → Messages.
-  const [errors, setErrors] = useState<{ name?: string; refCode?: string }>({});
+  // Two boxes, both unticked: the required one covers Terms, Privacy Policy and
+  // the transactional WhatsApp messages (login codes, receipts, reminders); the
+  // optional one opts in to campaign/event updates on WhatsApp and as push
+  // notifications. Both can be changed later in Profile → Messages.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [updatesOptIn, setUpdatesOptIn] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; refCode?: string; terms?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -61,8 +71,9 @@ export default function RegisterScreen() {
   const handleCreateAccount = async () => {
     const nameError = validateRequired(name, 'Full Name');
     const refCodeError = showReferralField ? validateReferralCode(refCode) : null;
-    if (nameError || refCodeError) {
-      setErrors({ name: nameError || undefined, refCode: refCodeError || undefined });
+    const termsError = !CONSENT_CHECKBOXES || termsAccepted ? null : 'Please tick the box to agree before continuing.';
+    if (nameError || refCodeError || termsError) {
+      setErrors({ name: nameError || undefined, refCode: refCodeError || undefined, terms: termsError || undefined });
       return;
     }
     setSubmitting(true);
@@ -82,8 +93,11 @@ export default function RegisterScreen() {
       phone,
       role: claiming && role === 'coordinator' ? 'coordinator' : 'contributor',
       whatsappConsent: true,
-      // A claimed (admin-created) account keeps whatever updates choice it has.
-      whatsappUpdatesConsent: claiming ? undefined : true,
+      ...(CONSENT_CHECKBOXES
+        ? // iPhone: whatever the optional box says — never defaulted on.
+          { whatsappUpdatesConsent: updatesOptIn, pushUpdatesConsent: updatesOptIn }
+        : // Android (as shipped): updates on; a claimed account keeps its choice.
+          { whatsappUpdatesConsent: claiming ? undefined : true }),
       referralCode: claiming ? undefined : refCode,
     });
     setSubmitting(false);
@@ -120,7 +134,10 @@ export default function RegisterScreen() {
       const { data: commitment } = user
         ? await supabase.from('commitments').select('id').eq('contributor_id', user.id).maybeSingle()
         : { data: null };
-      router.replace(commitment ? '/(tabs)/home' : { pathname: '/choose-amount', params: { onboarding: '1' } });
+      // iPhone: the monthly amount is set on the website, never in the app.
+      router.replace(
+        commitment || PAYMENTS_ON_WEBSITE ? '/(tabs)/home' : { pathname: '/choose-amount', params: { onboarding: '1' } },
+      );
       return;
     }
 
@@ -134,6 +151,10 @@ export default function RegisterScreen() {
       // this step, back must not return the person to an earlier part of
       // signup they've already completed.
       router.replace('/coordinator-application');
+    } else if (PAYMENTS_ON_WEBSITE) {
+      // iPhone: no amount step — the app takes no payments; Home links to the
+      // website where the monthly amount is chosen.
+      router.replace('/(tabs)/home');
     } else {
       // New contributors land on the amount picker first, not Home directly —
       // otherwise most people never set up a monthly commitment at all.
@@ -193,28 +214,86 @@ export default function RegisterScreen() {
           )
         )}
 
+        {/* Consent — iPhone only */}
+        {CONSENT_CHECKBOXES && (
+        <View style={styles.consentGroup}>
+          <View style={styles.checkboxRow}>
+            <TouchableOpacity
+              style={styles.checkboxHit}
+              onPress={() => {
+                setTermsAccepted((v) => !v);
+                setErrors((prev) => ({ ...prev, terms: undefined }));
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: termsAccepted }}
+              accessibilityLabel="I agree to the Terms and Conditions and Privacy Policy, and to receiving login codes, receipts and payment reminders on WhatsApp. Required."
+            >
+              <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+                {termsAccepted ? <Check size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.checkboxLabel}>
+              I agree to the{' '}
+              <Text style={styles.checkboxLink} onPress={() => router.push('/terms')} accessibilityRole="link">
+                Terms &amp; Conditions
+              </Text>{' '}
+              and{' '}
+              <Text style={styles.checkboxLink} onPress={() => router.push('/privacy-policy')} accessibilityRole="link">
+                Privacy Policy
+              </Text>
+              , and to receiving login codes, receipts and payment reminders on WhatsApp.
+            </Text>
+          </View>
+          {errors.terms ? <Text style={styles.consentError}>{errors.terms}</Text> : null}
+
+          <View style={styles.checkboxRow}>
+            <TouchableOpacity
+              style={styles.checkboxHit}
+              onPress={() => setUpdatesOptIn((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: updatesOptIn }}
+              accessibilityLabel="Send me updates about campaigns and events on WhatsApp and as app notifications. Optional."
+            >
+              <View style={[styles.checkbox, updatesOptIn && styles.checkboxChecked]}>
+                {updatesOptIn ? <Check size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.checkboxLabel}>
+              Optional: send me updates about campaigns and events on WhatsApp and as app notifications. You can change
+              this anytime in Profile.{' '}
+              <Text style={styles.checkboxLink} onPress={() => router.push('/whatsapp-messages')} accessibilityRole="link">
+                What we send
+              </Text>
+            </Text>
+          </View>
+        </View>
+        )}
+
         {/* Continue CTA */}
         <View style={styles.buttonContainer}>
           <Button
             title={claiming ? 'Continue' : 'Create Account'}
             onPress={handleCreateAccount}
             loading={submitting}
+            disabled={CONSENT_CHECKBOXES && !termsAccepted}
           />
-          <Text style={styles.noticeText}>
-            By continuing, you agree to our{' '}
-            <Text style={styles.noticeLink} onPress={() => router.push('/terms')} accessibilityRole="link">
-              Terms &amp; Conditions
+          {!CONSENT_CHECKBOXES && (
+            <Text style={styles.noticeText}>
+              By continuing, you agree to our{' '}
+              <Text style={styles.noticeLink} onPress={() => router.push('/terms')} accessibilityRole="link">
+                Terms &amp; Conditions
+              </Text>
+              ,{' '}
+              <Text style={styles.noticeLink} onPress={() => router.push('/privacy-policy')} accessibilityRole="link">
+                Privacy Policy
+              </Text>{' '}
+              and{' '}
+              <Text style={styles.noticeLink} onPress={() => router.push('/whatsapp-messages')} accessibilityRole="link">
+                WhatsApp messages
+              </Text>
+              .
             </Text>
-            ,{' '}
-            <Text style={styles.noticeLink} onPress={() => router.push('/privacy-policy')} accessibilityRole="link">
-              Privacy Policy
-            </Text>{' '}
-            and{' '}
-            <Text style={styles.noticeLink} onPress={() => router.push('/whatsapp-messages')} accessibilityRole="link">
-              WhatsApp messages
-            </Text>
-            .
-          </Text>
+          )}
         </View>
       </KeyboardAwareScrollView>
       <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
@@ -285,18 +364,27 @@ const styles = StyleSheet.create({
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 14,
+    gap: 2,
+    marginBottom: 10,
+  },
+  // 44×44 tap target around the 20px box.
+  checkboxHit: {
+    width: 44,
+    height: 44,
+    marginLeft: -12,
+    marginTop: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkbox: {
     width: 20,
     height: 20,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: '#D8D5D0',
+    borderColor: '#B5B0A9',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
   },
   checkboxChecked: {
     backgroundColor: '#EC2028',
@@ -318,7 +406,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter',
     fontSize: 12,
     color: '#BA1A1A',
+    marginTop: -6,
     marginBottom: 10,
+    marginLeft: 32,
   },
   buttonContainer: {
     marginTop: 'auto',

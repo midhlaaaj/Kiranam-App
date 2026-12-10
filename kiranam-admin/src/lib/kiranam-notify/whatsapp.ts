@@ -21,6 +21,8 @@ export const KIRANAM_TEMPLATES = {
 } as const;
 
 export interface KiranamWhatsApp {
+  /** The wacrm account the number belongs to (for the consent gate). */
+  accountId: string;
   phoneNumberId: string;
   accessToken: string;
   /** Sends `templateName` to `phone`. Throws on Meta errors. */
@@ -59,6 +61,7 @@ export async function getKiranamWhatsApp(): Promise<KiranamWhatsApp | null> {
   const templates = new Map<string, MessageTemplate | null>();
 
   return {
+    accountId,
     phoneNumberId,
     accessToken,
     async template(name) {
