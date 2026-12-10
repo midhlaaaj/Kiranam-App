@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CheckCircle2 } from 'lucide-react';
 import { formatRupees, payOnce } from '@/lib/donor/actions';
 import { CheckoutCancelled } from '@/lib/donor/razorpay';
+import { friendlyError } from '@/lib/donor/errors';
 import { DonorSignIn } from '@/components/donor/DonorSignIn';
 import { AmountPicker, type AmountOption } from '@/components/donor/AmountPicker';
 import { ReturnToApp } from '@/components/donor/ReturnToApp';
@@ -80,7 +81,7 @@ export function DonateBox({ campaignId, title, remaining, open }: { campaignId: 
       setDone(selected);
       await refresh();
     } catch (e) {
-      if (!(e instanceof CheckoutCancelled)) setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+      if (!(e instanceof CheckoutCancelled)) setError(friendlyError(e instanceof Error ? e.message : null));
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { openRazorpayCheckout } from './razorpay';
+import { handoffTokenFor } from './handoff';
+import { friendlyError } from './errors';
 
 // Donor-side payment actions for kiranam.online. They call the SAME Supabase
 // Edge Functions and write the SAME tables as the Android app
@@ -33,12 +35,44 @@ async function edgeError(error: unknown, fallback: string): Promise<string> {
   if (ctx instanceof Response) {
     try {
       const body = await ctx.clone().json();
-      if (body?.error) return String(body.error);
+      if (body?.error) return friendlyError(String(body.error));
     } catch {
       /* not JSON */
     }
   }
   return fallback;
+}
+
+/** The signed-in person's access token, whichever way they signed in. */
+async function accessTokenFor(supabase: SupabaseClient): Promise<string | null> {
+  const handed = handoffTokenFor(supabase);
+  if (handed) return handed;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+/** Calls a payment Edge Function through our own /api/donor/functions route
+ * (the functions don't accept browser calls directly — no CORS). Same
+ * { data, error } shape as supabase.functions.invoke, so edgeError() works. */
+async function invokeFn(
+  supabase: SupabaseClient,
+  name: string,
+  body: Record<string, unknown>,
+): Promise<{ data: any; error: { context?: Response } | null }> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const token = await accessTokenFor(supabase);
+  if (!token) return { data: null, error: {} };
+  try {
+    const res = await fetch(`/api/donor/functions/${name}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+    if (!res.ok) return { data: null, error: { context: res } };
+    return { data: await res.json().catch(() => null), error: null };
+  } catch {
+    return { data: null, error: {} };
+  }
 }
 
 export async function loadDonor(supabase: SupabaseClient, uid: string) {
@@ -99,9 +133,7 @@ export async function payOnce(
   donor: DonorProfile,
   input: { amount: number; label: string; campaignId?: string },
 ): Promise<{ id: string }> {
-  const { data: order, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
-    body: { amount: input.amount, label: input.label, campaignId: input.campaignId },
-  });
+  const { data: order, error: orderError } = await invokeFn(supabase, 'create-razorpay-order', { amount: input.amount, label: input.label, campaignId: input.campaignId });
   if (orderError || !order) throw new Error(await edgeError(orderError, 'Could not start the payment. Please try again.'));
 
   const result = await openRazorpayCheckout({
@@ -113,13 +145,11 @@ export async function payOnce(
     prefill: { name: donor.fullName || undefined, email: donor.email || undefined, contact: donor.phone || undefined },
   });
 
-  const { data: verified, error: verifyError } = await supabase.functions.invoke('verify-razorpay-payment', {
-    body: {
+  const { data: verified, error: verifyError } = await invokeFn(supabase, 'verify-razorpay-payment', {
       razorpay_order_id: result.razorpay_order_id,
       razorpay_payment_id: result.razorpay_payment_id,
       razorpay_signature: result.razorpay_signature,
-    },
-  });
+    });
   if (verifyError || !verified?.record) {
     throw new Error(
       await edgeError(
@@ -192,9 +222,7 @@ export async function setUpAutopay(
     await turnOffAutopay(supabase);
   }
 
-  const { data: sub, error: subError } = await supabase.functions.invoke('create-razorpay-subscription', {
-    body: { amount },
-  });
+  const { data: sub, error: subError } = await invokeFn(supabase, 'create-razorpay-subscription', { amount });
   if (subError || !sub) throw new Error(await edgeError(subError, 'Could not start autopay setup. Please try again.'));
 
   const result = await openRazorpayCheckout({
@@ -204,20 +232,18 @@ export async function setUpAutopay(
     prefill: { name: donor.fullName || undefined, email: donor.email || undefined, contact: donor.phone || undefined },
   });
 
-  const { data: verified, error: verifyError } = await supabase.functions.invoke('verify-razorpay-subscription', {
-    body: {
+  const { data: verified, error: verifyError } = await invokeFn(supabase, 'verify-razorpay-subscription', {
       razorpay_subscription_id: result.razorpay_subscription_id,
       razorpay_payment_id: result.razorpay_payment_id,
       razorpay_signature: result.razorpay_signature,
-    },
-  });
+    });
   if (verifyError || !verified?.record) {
     throw new Error(await edgeError(verifyError, 'We couldn’t confirm autopay yet. Check the app in a few minutes.'));
   }
 }
 
 export async function turnOffAutopay(supabase: SupabaseClient) {
-  const { error } = await supabase.functions.invoke('cancel-razorpay-subscription', { body: {} });
+  const { error } = await invokeFn(supabase, 'cancel-razorpay-subscription', {});
   if (error) throw new Error(await edgeError(error, 'Could not turn off autopay. Please try again.'));
 }
 

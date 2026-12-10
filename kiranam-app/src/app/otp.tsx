@@ -9,6 +9,7 @@ import {
   StatusBar,
   LayoutAnimation,
   UIManager,
+  Keyboard,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -70,7 +71,33 @@ export default function OtpScreen() {
 
   const handleTextChange = (text: string, index: number) => {
     // Only accept numbers
-    const clean = text.replace(/[^0-9]/g, '');
+    let clean = text.replace(/[^0-9]/g, '');
+
+    // Typed into a box that already had a digit (cursor after it, not
+    // selected): keep just the new digit.
+    if (clean.length === 2 && otp[index] && clean.startsWith(otp[index])) clean = clean.slice(1);
+
+    if (clean.length > 1) {
+      // The whole code arrived at once — iOS's "From Messages" / copied-code
+      // suggestion above the keyboard, or a paste. Spread it across the
+      // boxes (a full code always fills from the first box) instead of
+      // keeping only its first digit.
+      const start = clean.length >= 6 ? 0 : index;
+      const digits = (clean.length >= 6 ? clean.slice(0, 6) : clean).split('');
+      const newOtp = [...otp];
+      digits.forEach((d, k) => {
+        if (start + k < 6) newOtp[start + k] = d;
+      });
+      setOtp(newOtp);
+      setError('');
+      if (newOtp.every((d) => d !== '')) {
+        Keyboard.dismiss();
+      } else {
+        inputRefs[Math.min(start + digits.length, 5)].current?.focus();
+      }
+      return;
+    }
+
     const newOtp = [...otp];
     newOtp[index] = clean;
     setOtp(newOtp);
@@ -278,7 +305,11 @@ export default function OtpScreen() {
               onKeyPress={(e) => handleKeyPress(e, i)}
               keyboardType="number-pad"
               textContentType={i === 0 ? 'oneTimeCode' : 'none'}
-              maxLength={1}
+              autoComplete={i === 0 ? 'sms-otp' : 'off'}
+              // Not 1: an autofilled or pasted code arrives in one box as the
+              // whole string, and maxLength 1 would cut it to its first digit
+              // before handleTextChange could spread it across the boxes.
+              maxLength={6}
               selectTextOnFocus
             />
           ))}

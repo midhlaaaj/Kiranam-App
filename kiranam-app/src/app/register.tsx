@@ -110,15 +110,9 @@ export default function RegisterScreen() {
       // sitting under an unrelated input. Route those to a proper banner
       // with a human-readable message instead; keep genuinely field-shaped
       // errors inline.
-      const cleaned = friendlyError(error);
-      if (cleaned !== error) {
-        // friendlyError actually rewrote something — it was a raw/system
-        // error, not a real field-validation message, so it belongs in
-        // the banner.
-        setToastMessage(cleaned);
-      } else {
-        setErrors({ name: error });
-      }
+      // (Errors arrive already friendly from AppContext; friendlyError is a
+      // no-op on those and a safety net for anything that isn't.)
+      setToastMessage(friendlyError(error));
       return;
     }
 

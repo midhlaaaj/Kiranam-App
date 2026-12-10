@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
 import { formatMoney, formatDate, getDeviceLocale } from '@/utils/format';
 import { peekPendingReferralCode, clearPendingReferralCode } from '@/utils/referral';
-import { getEdgeFunctionErrorMessage, getRazorpayCheckoutErrorMessage } from '@/utils/errors';
+import { friendlyError, getEdgeFunctionErrorMessage, getRazorpayCheckoutErrorMessage } from '@/utils/errors';
 import { getRazorpayCheckout } from '@/utils/razorpayCheckout';
 
 // Interfaces for our app types
@@ -788,12 +788,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // `type: 'sms'` is unaffected either way — Supabase verifies a phone OTP
     // the same way no matter which channel sent it.
     const { error } = await supabase.auth.signInWithOtp({ phone: phoneE164 });
-    return { error: error?.message ?? null };
+    return { error: error ? friendlyError(error.message) : null };
   };
 
   const verifyOtpCode = async (phoneE164: string, token: string) => {
     const { error } = await supabase.auth.verifyOtp({ phone: phoneE164, token, type: 'sms' });
-    return { error: error?.message ?? null };
+    return { error: error ? friendlyError(error.message) : null };
   };
 
   const signOut = async () => {
@@ -822,7 +822,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
     const { error } = await supabase.rpc('delete_own_account');
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     await supabase.auth.signOut();
     return { error: null };
   };
@@ -852,7 +852,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       whatsapp_consent: fields.whatsappConsent ?? false,
       terms_accepted_at: new Date().toISOString(),
     });
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     setUserName(fields.fullName);
     setPhone(fields.phone);
     if (fields.whatsappUpdatesConsent !== undefined || fields.pushUpdatesConsent !== undefined) {
@@ -893,7 +893,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .from('profiles')
       .update({ full_name: fullName })
       .eq('id', session.user.id);
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     setUserName(fullName);
     return { error: null };
   };
@@ -915,7 +915,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .eq('coordinator_id', session.user.id);
     if (error) {
       if (error.code === '23505') return { error: 'That referral code is already in use — try a different one.' };
-      return { error: error.message };
+      return { error: friendlyError(error.message) };
     }
     setMyReferralCode(normalized);
     // A deliberate save always counts as "customized," regardless of
@@ -933,7 +933,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const trimmed = email.trim();
     if (!trimmed) return { error: 'Email required' };
     const { error } = await supabase.auth.updateUser({ email: trimmed });
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     // Show the typed address right away (as unverified — see isEmailVerified
     // below) instead of leaving the old one displayed until the confirmation
     // link is clicked, which could be minutes or days later.
@@ -945,7 +945,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const emailReceipt = async (receipt: { txnId: string; amount: number; label: string; dateStr: string; pdfBase64: string }) => {
     if (!session) return { error: 'Not signed in' };
     const { error } = await supabase.functions.invoke('send-receipt-email', { body: receipt });
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     return { error: null };
   };
 
@@ -975,7 +975,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
         .upload(path, fileBytes, { contentType, upsert: true });
-      if (uploadError) return { error: uploadError.message };
+      if (uploadError) return { error: friendlyError(uploadError.message) };
 
       const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(path);
       const url = `${publicUrlData.publicUrl}?t=${Date.now()}`;
@@ -984,12 +984,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .from('profiles')
         .update({ avatar_url: url })
         .eq('id', session.user.id);
-      if (updateError) return { error: updateError.message };
+      if (updateError) return { error: friendlyError(updateError.message) };
 
       setUserAvatarUrl(url);
       return { error: null, url };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : 'Failed to update photo' };
+      return { error: friendlyError(e instanceof Error ? e.message : 'Could not update your photo. Please try again.') };
     }
   };
 
@@ -1010,7 +1010,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsReferralCodeDefault(isDefault);
       return { error: null };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : 'Something went wrong submitting your application.' };
+      return { error: friendlyError(e instanceof Error ? e.message : 'Something went wrong submitting your application.') };
     }
   };
 
@@ -1031,7 +1031,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     if (error) {
       console.error('Failed to save monthly commitment:', error.message);
-      return { error: error.message };
+      return { error: friendlyError(error.message) };
     }
     setCommitmentAmountState(amount);
     setHasCommitment(true);
@@ -1130,7 +1130,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setWhatsappUpdates = async (on: boolean): Promise<{ error: string | null }> => {
     if (!session) return { error: 'Not signed in' };
     const { error } = await supabase.from('profiles').update({ whatsapp_updates_consent: on }).eq('id', session.user.id);
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     setWhatsappUpdatesState(on);
     return { error: null };
   };
@@ -1138,7 +1138,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setPushUpdates = async (on: boolean): Promise<{ error: string | null }> => {
     if (!session) return { error: 'Not signed in' };
     const { error } = await supabase.from('profiles').update({ push_updates_consent: on }).eq('id', session.user.id);
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     setPushUpdatesState(on);
     return { error: null };
   };
@@ -1315,7 +1315,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       collected_by: session.user.id,
       note: note?.trim() || null,
     });
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
 
     if (campaignId) {
       setCampaigns((prev) => prev.map((c) => {
@@ -1335,7 +1335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .select('id, body, created_at')
       .eq('contributor_id', contributorId)
       .order('created_at', { ascending: false });
-    if (error) return { notes: [], error: error.message };
+    if (error) return { notes: [], error: friendlyError(error.message) };
     return {
       notes: (data || []).map((row) => ({
         id: row.id,
@@ -1355,7 +1355,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       coordinator_id: session.user.id,
       body: trimmed,
     });
-    if (error) return { error: error.message };
+    if (error) return { error: friendlyError(error.message) };
     return { error: null };
   };
 

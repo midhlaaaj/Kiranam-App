@@ -18,6 +18,7 @@ const MARGIN_MS = 60_000;
 
 let pending: Promise<Handoff | null> | null = null;
 const clients = new Map<string, SupabaseClient>();
+const tokens = new WeakMap<SupabaseClient, string>();
 
 export function handoffUsable(h: Handoff | null): h is Handoff {
   return !!h && h.expiresAt * 1000 - MARGIN_MS > Date.now();
@@ -104,6 +105,12 @@ export function handoffClient(h: Handoff): SupabaseClient {
       accessToken: async () => token,
     });
     clients.set(token, client);
+    tokens.set(client, token);
   }
   return client;
+}
+
+/** The token behind a client made by handoffClient(), if it is one. */
+export function handoffTokenFor(client: SupabaseClient): string | null {
+  return tokens.get(client) ?? null;
 }

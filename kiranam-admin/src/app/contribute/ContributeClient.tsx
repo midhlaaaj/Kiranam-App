@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, CheckCircle2, RefreshCcw, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, CheckCircle2, ChevronRight, RefreshCcw, TriangleAlert } from 'lucide-react';
 import {
   MIN_MONTHLY_AMOUNT,
   MONTHLY_LABEL,
@@ -15,6 +15,7 @@ import {
   turnOffAutopay,
 } from '@/lib/donor/actions';
 import { CheckoutCancelled } from '@/lib/donor/razorpay';
+import { friendlyError } from '@/lib/donor/errors';
 import { DonorSignIn } from '@/components/donor/DonorSignIn';
 import { AmountPicker, type AmountOption } from '@/components/donor/AmountPicker';
 import { ReturnToApp } from '@/components/donor/ReturnToApp';
@@ -24,11 +25,13 @@ import {
   AppButton,
   AppCard,
   AppLinkButton,
+  BackButton,
   BrandMark,
   ErrorText,
   ScreenTitle,
   Spinner,
   Subtitle,
+  inter,
 } from '@/components/donor/ui';
 
 // Same choices and labels as the app's monthly amount screen.
@@ -47,12 +50,11 @@ type Busy = null | 'pay' | 'autopay' | 'autopay-off' | 'save';
 
 export function ContributeClient() {
   const { state, refresh, signOut, client: supabase } = useDonor();
-  // undefined = not touched yet (show the saved amount); null = custom box open but empty.
-  const [amount, setAmount] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmRepeat, setConfirmRepeat] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   if (state.status === 'loading') return <Spinner className="flex-1" />;
 
@@ -80,20 +82,12 @@ export function ContributeClient() {
 
   const { profile, commitment, payments } = state;
   const saved = commitment?.monthlyAmount && commitment.monthlyAmount > 0 ? commitment.monthlyAmount : null;
-  const selected = amount === undefined ? (saved ?? RECOMMENDED) : amount;
   const paid = isPaidThisCycle(commitment);
   const autopayOn = autopayHealthy(commitment);
   const autopayNeedsFix = !!commitment?.autopayEnabled && !autopayOn;
   const paused = !!commitment?.paused;
   const firstName = profile.fullName.trim().split(/\s+/)[0];
   const nextDue = formatDueDate(commitment?.nextDueDate ?? null);
-  const amountError =
-    selected === null
-      ? 'Enter an amount.'
-      : selected < MIN_MONTHLY_AMOUNT
-        ? `The minimum monthly contribution is ${formatRupees(MIN_MONTHLY_AMOUNT)}.`
-        : null;
-  const amountText = selected ? formatRupees(selected) : '';
 
   async function run(kind: Exclude<Busy, null>, task: () => Promise<string>) {
     setError(null);
@@ -102,37 +96,41 @@ export function ContributeClient() {
     try {
       const message = await task();
       setSuccess(message);
-      setAmount(undefined);
       setConfirmRepeat(false);
+      setEditing(false);
       await refresh();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
-      if (!(e instanceof CheckoutCancelled)) setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+      if (!(e instanceof CheckoutCancelled)) setError(friendlyError(e instanceof Error ? e.message : null));
     } finally {
       setBusy(null);
     }
   }
 
   const pay = () =>
+    saved &&
     run('pay', async () => {
-      await payOnce(supabase, profile, { amount: selected!, label: MONTHLY_LABEL });
-      return `Thank you! Your ${formatRupees(selected!)} contribution for this month was received.`;
+      await payOnce(supabase, profile, { amount: saved, label: MONTHLY_LABEL });
+      return `Thank you! Your ${formatRupees(saved)} contribution for this month was received.`;
     });
-  const autopay = () =>
+  const autopay = (amount: number) =>
     run('autopay', async () => {
-      await setUpAutopay(supabase, profile, selected!, commitment);
-      return `Autopay is on. ${formatRupees(selected!)} will be collected every month.`;
+      await setUpAutopay(supabase, profile, amount, commitment);
+      return `Autopay is on. ${formatRupees(amount)} will be collected every month.`;
     });
   const autopayOff = () =>
     run('autopay-off', async () => {
       await turnOffAutopay(supabase);
       return 'Autopay is off. Nothing more will be collected automatically.';
     });
-  const save = () =>
-    run('save', async () => {
-      await saveMonthlyAmount(supabase, profile.id, selected!);
-      return `Saved. Your monthly contribution is now ${formatRupees(selected!)}.`;
-    });
+  const saveAmount = (amount: number) =>
+    autopayOn
+      ? // A mandate's amount can't be changed in place — set it up again (as the app does).
+        autopay(amount)
+      : run('save', async () => {
+          await saveMonthlyAmount(supabase, profile.id, amount);
+          return `Saved. Your monthly contribution is now ${formatRupees(amount)}.`;
+        });
 
   return (
     <div className="flex flex-1 flex-col px-5 pb-6 pt-3">
@@ -180,24 +178,40 @@ export function ContributeClient() {
             <p className="mb-4 mt-1.5 text-[13px] text-white/50">
               {autopayOn && !paid ? `Autopay active · Next charge ${nextDue || 'on your due date'}` : nextDue ? `${paid ? 'Paid · ' : ''}Next due ${nextDue}` : 'Due now'}
             </p>
-            {paid || autopayOn ? (
-              <div className="flex h-[50px] items-center justify-center gap-2 rounded-full bg-white/[0.12] px-4 text-[15px] font-bold">
-                <Check className="size-4" strokeWidth={3} aria-hidden />
-                {paid ? 'Thank you, paid for this month' : 'Autopay is on'}
-              </div>
-            ) : (
-              <p className="flex h-[50px] items-center justify-center rounded-full bg-white/[0.12] px-4 text-center text-sm font-semibold">
-                Your contribution for this month is due
-              </p>
-            )}
+            <div className="flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-white/[0.12] px-4 py-2 text-center text-[15px] font-bold">
+              {paid || autopayOn ? (
+                <>
+                  <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden />
+                  {paid ? 'Thank you, paid for this month' : 'Autopay is on'}
+                </>
+              ) : (
+                <span className="text-sm font-semibold">Your contribution for this month is due</span>
+              )}
+            </div>
           </>
         ) : (
           <>
             <p className="text-[40px] font-extrabold leading-[48px] tracking-[-0.8px]">Not set yet</p>
-            <p className="mt-1.5 text-[13px] text-white/50">Choose an amount below to start.</p>
+            <p className="mt-1.5 text-[13px] text-white/50">Choose your monthly contribution to start.</p>
           </>
         )}
       </section>
+
+      {/* Change amount — opens the app's amount screen */}
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setEditing(true);
+        }}
+        className="mt-4 flex items-center justify-between gap-3 rounded-[20px] bg-white px-5 py-4 text-left shadow-[0_4px_10px_rgba(0,0,0,0.04)] transition-transform active:scale-[0.99]"
+      >
+        <span>
+          <span className="block text-[15px] font-bold">{saved ? 'Change monthly contribution' : 'Choose monthly contribution'}</span>
+          <span className="block text-[13px] text-[#7A756E]">{saved ? `Currently ${formatRupees(saved)} a month` : `From ${formatRupees(MIN_MONTHLY_AMOUNT)} a month`}</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-[#7A756E]" aria-hidden />
+      </button>
 
       {(paused || autopayNeedsFix) && (
         <div className="mt-4 flex gap-3 rounded-[20px] bg-[#FBF3E7] p-4 text-[13px] leading-5 text-[#6B4A16]">
@@ -210,87 +224,45 @@ export function ContributeClient() {
         </div>
       )}
 
-      {/* Amount — the app's choose-amount screen */}
-      <section className="mt-8" aria-labelledby="amount-title">
-        <h2 id="amount-title" className="text-[22px] font-bold leading-[29px] tracking-[-0.6px]">
-          {saved ? 'Change your monthly contribution' : 'Choose your monthly contribution'}
-        </h2>
-        <Subtitle className="mb-5 mt-1.5">You can change or pause this commitment anytime.</Subtitle>
-        <AmountPicker options={OPTIONS} value={selected} onChange={setAmount} />
-        {amountError && amount !== undefined && <ErrorText className="mt-2.5 px-1">{amountError}</ErrorText>}
-      </section>
+      {error && !editing && (
+        <p role="alert" className="mt-4 rounded-[20px] bg-[#F9E5E5] p-4 text-[13px] leading-5 text-[#BA1A1A]">
+          {error}
+        </p>
+      )}
 
-      {/* Actions */}
-      <section className="mt-7 space-y-3" aria-label="Pay">
-        {error && (
-          <p role="alert" className="rounded-[20px] bg-[#F9E5E5] p-4 text-[13px] leading-5 text-[#BA1A1A]">
-            {error}
-          </p>
-        )}
-
-        {paid && !confirmRepeat ? (
-          <button onClick={() => setConfirmRepeat(true)} className="h-11 w-full text-sm font-bold text-[#0C0C0D] underline">
-            Contribute again this month
-          </button>
-        ) : !autopayOn || paid ? (
-          <>
-            {confirmRepeat && (
-              <p className="rounded-[20px] bg-[#FBF3E7] p-4 text-[13px] leading-5 text-[#6B4A16]">
-                You’ve already paid for this month. Continue only if you’d like to give an extra {amountText}.
-              </p>
-            )}
-            <AppButton onClick={pay} loading={busy === 'pay'} disabled={!!busy || !!amountError}>
-              {confirmRepeat ? `Pay ${amountText} extra` : `Pay ${amountText} for this month`}
-            </AppButton>
-          </>
-        ) : null}
-
-        {!paused && (
-          <AppCard className="!p-5" aria-labelledby="autopay-title">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-full bg-[#F9F8F6]">
-                <RefreshCcw className="size-[18px] text-[#0C0C0D]" aria-hidden />
-              </span>
-              <div>
-                <h2 id="autopay-title" className="text-base font-bold tracking-[-0.2px]">
-                  Autopay
-                </h2>
-                <p className="text-[13px] font-semibold text-[#7A756E]">{autopayOn ? 'On' : 'Off'}</p>
-              </div>
+      {/* Autopay — its own card */}
+      {!paused && saved && (
+        <AppCard className="mt-4 !p-5" aria-labelledby="autopay-title">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-[#F9F8F6]">
+              <RefreshCcw className="size-[18px] text-[#0C0C0D]" aria-hidden />
+            </span>
+            <div>
+              <h2 id="autopay-title" className="text-base font-bold tracking-[-0.2px]">
+                Autopay
+              </h2>
+              <p className={`text-[13px] font-semibold ${autopayOn ? 'text-[#157A3E]' : 'text-[#7A756E]'}`}>{autopayOn ? 'On' : 'Off'}</p>
             </div>
-            <p className="mt-3 text-[13.5px] leading-5 text-[#7A756E]">
-              {autopayOn
-                ? `${formatRupees(saved ?? selected ?? 0)} is collected automatically every month through UPI Autopay or your card.`
-                : `Approve once in your UPI app and ${amountText || 'your amount'} is collected every month — no reminders needed. You can turn it off anytime, here or in the app.`}
-            </p>
-            {autopayOn ? (
-              <>
-                {saved !== null && selected !== null && selected !== saved && (
-                  <AppButton variant="dark" className="mt-4 h-[50px]" onClick={autopay} loading={busy === 'autopay'} disabled={!!busy || !!amountError}>
-                    Change autopay to {amountText} / month
-                  </AppButton>
-                )}
-                <button onClick={autopayOff} disabled={!!busy} className="mt-3 h-11 w-full text-sm font-bold text-[#EC2028] disabled:opacity-50">
-                  {busy === 'autopay-off' ? 'Turning off…' : 'Turn off autopay'}
-                </button>
-              </>
-            ) : (
-              <AppButton variant="dark" className="mt-4 h-[50px]" onClick={autopay} loading={busy === 'autopay'} disabled={!!busy || !!amountError}>
-                Set up autopay{amountText ? ` for ${amountText} / month` : ''}
-              </AppButton>
-            )}
-          </AppCard>
-        )}
-
-        {selected !== null && saved !== selected && !autopayOn && !amountError && (
-          <button onClick={save} disabled={!!busy} className="h-11 w-full text-[13.5px] font-semibold text-[#7A756E] underline disabled:opacity-50">
-            {busy === 'save' ? 'Saving…' : `Just save ${amountText} as my monthly amount, pay later`}
-          </button>
-        )}
-      </section>
+          </div>
+          <p className="mt-3 text-[13.5px] leading-5 text-[#7A756E]">
+            {autopayOn
+              ? `${formatRupees(saved)} is collected automatically every month through UPI Autopay or your card.`
+              : `Approve once in your UPI app and ${formatRupees(saved)} is collected every month — no reminders needed. You can turn it off anytime, here or in the app.`}
+          </p>
+          {autopayOn ? (
+            <button onClick={autopayOff} disabled={!!busy} className="mt-3 h-11 w-full text-sm font-bold text-[#EC2028] disabled:opacity-50">
+              {busy === 'autopay-off' ? 'Turning off…' : 'Turn off autopay'}
+            </button>
+          ) : (
+            <AppButton variant="dark" className="mt-4 h-[50px]" onClick={() => autopay(saved)} loading={busy === 'autopay'} disabled={!!busy}>
+              Set up autopay for {formatRupees(saved)} / month
+            </AppButton>
+          )}
+        </AppCard>
+      )}
 
       {payments.length > 0 && (
-        <AppCard className="mt-6 !p-5" aria-labelledby="recent-title">
+        <AppCard className="mt-4 !p-5" aria-labelledby="recent-title">
           <h2 id="recent-title" className="text-base font-bold tracking-[-0.2px]">
             Recent contributions
           </h2>
@@ -317,6 +289,121 @@ export function ContributeClient() {
           Sign out
         </button>
       </p>
+
+      {/* Sticky pay bar — always in view */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#F1EEEA] bg-white shadow-[0_-6px_10px_rgba(0,0,0,0.04)]">
+        <div className="mx-auto max-w-[480px] px-[22px] pb-[calc(16px+env(safe-area-inset-bottom))] pt-4">
+          {!saved ? (
+            <AppButton onClick={() => setEditing(true)}>Choose monthly contribution</AppButton>
+          ) : autopayOn && !paid ? (
+            <p className="flex h-14 items-center justify-center gap-2 text-center text-sm font-semibold text-[#157A3E]">
+              <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden />
+              Autopay will collect {formatRupees(saved)}
+              {nextDue ? ` on ${nextDue}` : ''}
+            </p>
+          ) : paid && !confirmRepeat ? (
+            <AppButton variant="outline" onClick={() => setConfirmRepeat(true)}>
+              Pay {formatRupees(saved)} again this month
+            </AppButton>
+          ) : (
+            <>
+              {confirmRepeat && (
+                <p className="mb-3 text-center text-[12.5px] leading-[18px] text-[#6B4A16]">
+                  You’ve already paid for this month. Continue only if you’d like to give an extra {formatRupees(saved)}.
+                </p>
+              )}
+              <AppButton onClick={pay} loading={busy === 'pay'} disabled={!!busy}>
+                {confirmRepeat ? `Pay ${formatRupees(saved)} extra` : `Pay ${formatRupees(saved)} for this month`}
+              </AppButton>
+            </>
+          )}
+        </div>
+      </div>
+
+      {editing && (
+        <AmountSheet
+          initial={saved ?? RECOMMENDED}
+          hasSaved={!!saved}
+          autopayOn={autopayOn}
+          busy={busy === 'save' || busy === 'autopay'}
+          error={error}
+          onClose={() => {
+            setEditing(false);
+            setError(null);
+          }}
+          onSave={saveAmount}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Full-screen amount editor — the app's choose-amount screen. */
+function AmountSheet({
+  initial,
+  hasSaved,
+  autopayOn,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  initial: number;
+  hasSaved: boolean;
+  autopayOn: boolean;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSave: (amount: number) => void;
+}) {
+  // undefined = untouched (show the current amount); null = custom box open but empty.
+  const [amount, setAmount] = useState<number | null | undefined>(undefined);
+  const selected = amount === undefined ? initial : amount;
+  const amountError =
+    selected === null
+      ? 'Enter an amount.'
+      : selected < MIN_MONTHLY_AMOUNT
+        ? `The minimum monthly contribution is ${formatRupees(MIN_MONTHLY_AMOUNT)}.`
+        : null;
+  const unchanged = hasSaved && selected === initial;
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="amount-sheet-title"
+      className={`${inter.className} fixed inset-0 z-50 overflow-y-auto bg-[#EEF0F1] text-[#0C0C0D] antialiased`}
+    >
+      <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col px-[22px] pt-3">
+        <BackButton onClick={onClose} />
+        <h1 id="amount-sheet-title" className="mt-5 text-[25px] font-bold leading-[33px] tracking-[-0.6px]">
+          {hasSaved ? 'Change your monthly contribution' : 'Choose your monthly contribution'}
+        </h1>
+        <Subtitle className="mb-6 mt-2">You can change or pause this commitment anytime.</Subtitle>
+        <AmountPicker options={OPTIONS} value={selected} onChange={setAmount} />
+        {amountError && amount !== undefined && <ErrorText className="mt-2.5 px-1">{amountError}</ErrorText>}
+        {autopayOn && !unchanged && !amountError && (
+          <p className="mt-4 text-[13px] leading-5 text-[#7A756E]">Autopay will be set up again for the new amount — you’ll approve it once in your UPI app.</p>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 rounded-[20px] bg-[#F9E5E5] p-4 text-[13px] leading-5 text-[#BA1A1A]">
+            {error}
+          </p>
+        )}
+        <div className="sticky bottom-0 -mx-[22px] mt-auto bg-[#EEF0F1] px-[22px] pb-[calc(20px+env(safe-area-inset-bottom))] pt-6">
+          <AppButton onClick={() => selected && onSave(selected)} loading={busy} disabled={!!amountError || unchanged}>
+            {unchanged ? 'No change' : autopayOn ? 'Save and update autopay' : `Save ${selected ? formatRupees(selected) : ''} / month`}
+          </AppButton>
+        </div>
+      </div>
     </div>
   );
 }

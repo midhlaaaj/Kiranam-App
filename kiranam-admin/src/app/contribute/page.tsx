@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function ContributePage() {
   return (
-    <DonorShell>
+    <DonorShell bottomBar>
       <ContributeClient />
     </DonorShell>
   );

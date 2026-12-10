@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronDown, Pencil } from 'lucide-react';
 import { createClient } from '@/lib/whatsapp/supabase/client';
 import { ANDROID_STORE_URL, IOS_STORE_URL } from '@/lib/store-links';
+import { friendlyError } from '@/lib/donor/errors';
 import { AppButton, BackButton, ErrorText, ScreenTitle, Subtitle } from './ui';
 
 // Countries most Kiranam supporters sign up from; "Other" takes any code.
@@ -81,7 +82,7 @@ export function DonorSignIn({ intro, onBack }: { intro?: string; onBack?: () => 
       } else if (/rate|too many|seconds/i.test(otpError.message)) {
         setError('Please wait a minute before asking for another code.');
       } else {
-        setError('We couldn’t send a code right now. Please try again.');
+        setError(friendlyError(otpError.message));
       }
       return;
     }
@@ -102,8 +103,9 @@ export function DonorSignIn({ intro, onBack }: { intro?: string; onBack?: () => 
     const { error: verifyError } = await createClient().auth.verifyOtp({ phone: e164, token, type: 'sms' });
     setBusy(false);
     if (verifyError) {
-      // Supabase answers both a wrong and an expired code with "Token has expired or is invalid".
-      setError('That code isn’t right or has expired. Check it, or tap Resend code.');
+      // A wrong or expired code ("Token has expired or is invalid") gets the
+      // "isn't right or has expired" message; a dropped connection says so.
+      setError(friendlyError(verifyError.message));
     }
     // On success the page's auth listener takes over.
   }
