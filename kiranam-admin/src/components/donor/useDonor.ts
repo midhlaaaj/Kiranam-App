@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { createClient } from '@/lib/whatsapp/supabase/client';
 import { loadDonor, type Commitment, type DonorProfile } from '@/lib/donor/actions';
+import { openedFromApp } from './ReturnToApp';
 
 export type DonorState =
   | { status: 'loading' }
@@ -23,6 +24,8 @@ export function useDonor() {
   const [state, setState] = useState<DonorState>({ status: 'loading' });
 
   useEffect(() => {
+    // Remember ?from=app for this tab before anything else can change the URL.
+    openedFromApp();
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));

@@ -18,11 +18,15 @@ export function campaignWebUrl(campaignId: string): string {
   return `${APP_LANDING_URL}/donate/${encodeURIComponent(campaignId)}`;
 }
 
+// ?from=app tells the website it was opened from here, so after a successful
+// payment it brings the person straight back to the app (kiranamapp://).
+// #donate opens a campaign page directly on its donate step.
+
 /** Opens in Safari (not an in-app browser) so UPI app hand-off works. */
 export function openContributePage(): void {
-  Linking.openURL(CONTRIBUTE_URL).catch(() => {});
+  Linking.openURL(`${CONTRIBUTE_URL}?from=app`).catch(() => {});
 }
 
 export function openCampaignWebPage(campaignId: string): void {
-  Linking.openURL(campaignWebUrl(campaignId)).catch(() => {});
+  Linking.openURL(`${campaignWebUrl(campaignId)}?from=app#donate`).catch(() => {});
 }

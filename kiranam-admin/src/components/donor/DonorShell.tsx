@@ -1,36 +1,28 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import { inter } from './ui';
 
-/** Header + footer for the public donor pages on kiranam.online. */
-export function DonorShell({ children }: { children: React.ReactNode }) {
+/** Frame for the public donor pages on kiranam.online: the app's #EEF0F1
+ * screen in a phone-width column, Inter throughout, and a quiet legal footer
+ * styled like the app's own fine print. Pages own their top bar and padding,
+ * so a campaign cover can run edge to edge like it does in the app. */
+export function DonorShell({ children, bottomBar = false }: { children: React.ReactNode; bottomBar?: boolean }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-kiranam-bg">
-      <header className="border-b border-kiranam-border bg-kiranam-surface">
-        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4">
-          <Link href="/" className="flex items-center gap-3">
-            <Image src="/kiranam-icon.png" alt="" width={36} height={36} className="size-9 rounded-lg" />
-            <span className="text-base font-extrabold tracking-tight text-kiranam-ink">Karunya Kiranam</span>
+    // The admin's global CSS sets headings in Urbanist; here they stay Inter, like the app.
+    <div className={`${inter.className} flex min-h-dvh flex-col bg-[#EEF0F1] text-[#0C0C0D] antialiased [&_:is(h1,h2,h3)]:[font-family:inherit]`}>
+      <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">{children}</div>
+      <footer className={`mx-auto w-full max-w-[480px] px-6 pt-4 text-center text-[11.5px] leading-[18px] text-[#7A756E] ${bottomBar ? 'pb-36' : 'pb-8'}`}>
+        <p>An initiative of Health Care Foundation · Reg. SRA No. 423/2010</p>
+        <nav aria-label="Legal" className="mt-1 flex justify-center gap-4 font-semibold">
+          <Link href="/legal/privacy" className="py-1 hover:text-[#0C0C0D]">
+            Privacy
           </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-10">{children}</main>
-
-      <footer className="border-t border-kiranam-border bg-kiranam-surface">
-        <div className="mx-auto flex max-w-2xl flex-col gap-3 px-4 py-6 text-sm text-kiranam-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>An initiative of Health Care Foundation, Kerala · Reg. SRA No. 423/2010</p>
-          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
-            <Link href="/legal/privacy" className="hover:text-kiranam-ink">
-              Privacy
-            </Link>
-            <Link href="/legal/terms" className="hover:text-kiranam-ink">
-              Terms
-            </Link>
-            <a href="mailto:support@kiranam.online" className="hover:text-kiranam-ink">
-              Support
-            </a>
-          </nav>
-        </div>
+          <Link href="/legal/terms" className="py-1 hover:text-[#0C0C0D]">
+            Terms
+          </Link>
+          <a href="mailto:support@kiranam.online" className="py-1 hover:text-[#0C0C0D]">
+            Support
+          </a>
+        </nav>
       </footer>
     </div>
   );

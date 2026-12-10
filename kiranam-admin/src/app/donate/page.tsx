@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { DonorShell } from '@/components/donor/DonorShell';
+import { APP_GRADIENT, AppCard, ProgressBar } from '@/components/donor/ui';
 import { listActiveCampaigns } from '@/lib/donor/campaigns';
 import { formatRupees } from '@/lib/donor/format';
 
@@ -12,55 +13,57 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
+/** The app's Campaigns tab: white cards with a 132px cover, title, thin red
+ * progress bar and "raised of goal". */
 export default async function CampaignsPage() {
   const campaigns = await listActiveCampaigns();
 
   return (
     <DonorShell>
-      <h1 className="text-2xl font-extrabold tracking-tight text-kiranam-ink sm:text-3xl">Campaigns</h1>
-      <p className="mt-2 text-base text-kiranam-muted">Choose a campaign to support.</p>
+      <div className="px-5 pb-6 pt-3">
+        <header className="mb-4 flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-[-0.6px]">Campaigns</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/kiranam-icon.png" alt="Karunya Kiranam" width={40} height={40} className="size-10 rounded-xl" />
+        </header>
 
-      {campaigns.length === 0 ? (
-        <div className="mt-6 rounded-2xl bg-kiranam-surface p-8 text-center">
-          <Heart className="mx-auto size-6 text-kiranam-muted-2" aria-hidden />
-          <p className="mt-2 font-semibold text-kiranam-ink">No active campaigns right now</p>
-          <p className="mt-1 text-sm text-kiranam-muted">
-            You can still support Karunya Kiranam every month.{' '}
-            <Link href="/contribute" className="font-semibold text-kiranam-primary underline">
+        {campaigns.length === 0 ? (
+          <div className="flex flex-col items-center px-6 py-16 text-center">
+            <span className="flex size-16 items-center justify-center rounded-full bg-white">
+              <Heart className="size-7 text-[#C7C3BD]" aria-hidden />
+            </span>
+            <p className="mt-4 text-base font-bold">No active campaigns right now</p>
+            <p className="mt-1 text-sm leading-5 text-[#7A756E]">Check back soon — new campaigns are added regularly.</p>
+            <Link href="/contribute" className="mt-5 text-sm font-bold text-[#EC2028]">
               Set a monthly contribution
             </Link>
-          </p>
-        </div>
-      ) : (
-        <ul className="mt-6 space-y-3">
-          {campaigns.map((c) => (
-            <li key={c.id}>
-              <Link
-                href={`/donate/${c.id}`}
-                className="flex gap-4 rounded-2xl bg-kiranam-surface p-3 transition-shadow hover:shadow-md"
-              >
-                {c.coverImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.coverImageUrl} alt="" className="size-24 shrink-0 rounded-xl bg-kiranam-surface-alt object-cover" />
-                ) : (
-                  <div className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-kiranam-primary-soft">
-                    <Heart className="size-6 text-kiranam-primary" aria-hidden />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1 py-1">
-                  <p className="line-clamp-2 font-bold text-kiranam-ink">{c.title}</p>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-kiranam-surface-alt" aria-hidden>
-                    <div className="h-full rounded-full bg-kiranam-primary" style={{ width: `${c.pct}%` }} />
-                  </div>
-                  <p className="mt-1.5 text-xs text-kiranam-muted">
-                    {formatRupees(c.raised)} of {formatRupees(c.goal)} · {c.pct}%
-                  </p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+          </div>
+        ) : (
+          <ul className="space-y-4">
+            {campaigns.map((c) => (
+              <li key={c.id}>
+                <Link href={`/donate/${c.id}`} className="block transition-transform active:scale-[0.99]">
+                  <AppCard className="shadow-[0_10px_24px_rgba(0,0,0,0.04)]">
+                    {c.coverImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.coverImageUrl} alt="" className="mb-3 h-[132px] w-full rounded-[18px] bg-[#FBEAEA] object-cover" />
+                    ) : (
+                      <div className="mb-3 flex h-[132px] items-center justify-center rounded-[18px]" style={{ background: APP_GRADIENT }}>
+                        <Heart className="size-[22px] text-white/70" strokeWidth={1.5} aria-hidden />
+                      </div>
+                    )}
+                    <p className="mb-2.5 text-base font-bold tracking-[-0.2px]">{c.title}</p>
+                    <ProgressBar pct={c.pct} thin />
+                    <p className="mt-2.5 text-[13px] text-[#7A756E]">
+                      <span className="font-bold text-[#0C0C0D]">{formatRupees(c.raised)}</span> raised of {formatRupees(c.goal)} goal
+                    </p>
+                  </AppCard>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </DonorShell>
   );
 }

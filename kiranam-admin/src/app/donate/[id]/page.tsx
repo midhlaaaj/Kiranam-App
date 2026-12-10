@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-import { ArrowLeft, CalendarDays } from 'lucide-react';
+import { CalendarDays, Heart } from 'lucide-react';
 import { DonorShell } from '@/components/donor/DonorShell';
+import { BackButton, ProgressBar } from '@/components/donor/ui';
 import { getCampaign } from '@/lib/donor/campaigns';
 import { formatRupees } from '@/lib/donor/format';
 import { DonateBox } from './DonateBox';
 
 // kiranam.online/donate/<campaign id> — generated for every campaign in the
 // admin panel, no extra work. The iPhone app's "Donate on our website" opens
-// this page in Safari (the iOS app takes no payments).
+// this page in Safari (the iOS app takes no payments). Laid out like the
+// app's campaign-detail screen.
 
 // Raised totals change with every donation — always render fresh.
 export const dynamic = 'force-dynamic';
@@ -38,83 +39,65 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const open = campaign.status === 'active' && remaining > 0;
 
   return (
-    <DonorShell>
-      <Link href="/donate" className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-kiranam-muted hover:text-kiranam-ink">
-        <ArrowLeft className="size-4" aria-hidden /> All campaigns
-      </Link>
+    <DonorShell bottomBar>
+      <article>
+        {/* Cover, edge to edge, with the floating back button */}
+        <div className="relative h-[236px] w-full overflow-hidden bg-[#FBEAEA] min-[480px]:mt-4 min-[480px]:rounded-[26px]">
+          {campaign.coverImageUrl ? (
+            <a href={campaign.coverImageUrl} target="_blank" rel="noopener noreferrer" aria-label="Open cover photo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={campaign.coverImageUrl} alt="" className="size-full object-cover" />
+            </a>
+          ) : (
+            <div className="flex size-full items-center justify-center">
+              <Heart className="size-[26px] text-[#D8A8A8]" strokeWidth={1.5} aria-hidden />
+            </div>
+          )}
+          <div className="absolute left-5 top-3">
+            <BackButton href="/donate" label="All campaigns" elevated />
+          </div>
+        </div>
 
-      <article className="mt-2 space-y-5">
-        {campaign.coverImageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={campaign.coverImageUrl}
-            alt=""
-            className="aspect-[16/9] w-full rounded-2xl bg-kiranam-surface-alt object-cover"
-          />
-        )}
+        <div className="p-[22px]">
+          <h1 className="mb-3.5 text-[23px] font-bold leading-[28px] tracking-[-0.6px]">{campaign.title}</h1>
 
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-kiranam-ink sm:text-3xl">{campaign.title}</h1>
+          <p className="mb-2.5 flex flex-wrap items-baseline gap-2">
+            <span className="text-2xl font-extrabold tracking-[-0.4px]">{formatRupees(campaign.raised)}</span>
+            <span className="text-sm text-[#7A756E]">of {formatRupees(campaign.goal)} goal</span>
+          </p>
+          <ProgressBar pct={campaign.pct} />
+          <p className="mb-4 mt-2 text-[13px] font-semibold text-[#7A756E]">{campaign.pct}% funded</p>
+
           {campaign.endDate && (
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-kiranam-muted">
+            <p className="-mt-1 mb-4 flex items-center gap-1.5 text-[13px] text-[#7A756E]">
               <CalendarDays className="size-4" aria-hidden />
               Ends {new Date(campaign.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
           )}
-        </div>
 
-        {/* Progress */}
-        <section className="rounded-2xl bg-kiranam-surface p-5" aria-label="Progress">
-          <div className="flex items-end justify-between gap-3">
-            <p>
-              <span className="text-2xl font-extrabold text-kiranam-ink">{formatRupees(campaign.raised)}</span>
-              <span className="text-sm text-kiranam-muted"> raised of {formatRupees(campaign.goal)}</span>
-            </p>
-            <p className="text-lg font-bold text-kiranam-primary">{campaign.pct}%</p>
-          </div>
-          <div
-            className="mt-3 h-3 overflow-hidden rounded-full bg-kiranam-surface-alt"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={campaign.pct}
-            aria-label={`${campaign.pct}% of the goal raised`}
-          >
-            <div className="h-full rounded-full bg-kiranam-primary" style={{ width: `${campaign.pct}%` }} />
-          </div>
-          {open && <p className="mt-2 text-sm text-kiranam-muted">{formatRupees(remaining)} still needed</p>}
-        </section>
-
-        {campaign.description && (
-          <section className="whitespace-pre-line text-base leading-relaxed text-kiranam-ink">{campaign.description}</section>
-        )}
-
-        {campaign.galleryUrls.length > 0 && (
-          <section aria-label="Photos" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {campaign.galleryUrls.map((url) => (
-              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-kiranam-surface-alt object-cover" />
-              </a>
-            ))}
-          </section>
-        )}
-
-        <section id="donate" aria-label="Donate">
-          {open ? (
-            <DonateBox campaignId={campaign.id} title={campaign.title} remaining={remaining} />
-          ) : (
-            <div className="rounded-2xl bg-kiranam-surface p-5 text-center">
-              <p className="text-base font-bold text-kiranam-ink">
-                {remaining <= 0 ? 'This campaign reached its goal — thank you!' : 'This campaign has ended.'}
-              </p>
-              <Link href="/donate" className="mt-2 inline-flex h-11 items-center text-sm font-semibold text-kiranam-primary underline">
-                See other campaigns
-              </Link>
-            </div>
+          {campaign.description && (
+            <p className="mb-6 whitespace-pre-line text-[14.5px] leading-6 text-[#4A4640]">{campaign.description}</p>
           )}
-        </section>
+
+          {campaign.galleryUrls.length > 0 && (
+            <section aria-labelledby="gallery-title">
+              <h2 id="gallery-title" className="mb-3 text-base font-bold tracking-[-0.2px]">
+                Gallery
+              </h2>
+              <div className="-mx-[22px] flex snap-x gap-3 overflow-x-auto px-[22px] pb-1 [scrollbar-width:none]">
+                {campaign.galleryUrls.map((url) => (
+                  <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="shrink-0 snap-start">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" loading="lazy" className="h-[100px] w-[132px] rounded-[18px] bg-[#F4F1EE] object-cover" />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </article>
+
+      <DonateBox campaignId={campaign.id} title={campaign.title} remaining={remaining} open={open} />
     </DonorShell>
   );
 }

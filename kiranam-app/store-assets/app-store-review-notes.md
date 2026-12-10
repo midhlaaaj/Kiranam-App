@@ -2,15 +2,15 @@
 
 Paste the text between the lines into App Store Connect → App Review Information → Notes.
 Before pasting, fill in the contact phone `[FILL IN]` value and confirm both demo numbers are listed in
-Supabase → Authentication → Phone → Test numbers with OTP 123456 (otherwise no code arrives).
+Supabase → Authentication → Phone → Test numbers with OTP 710099 (otherwise no code arrives).
 
 ---
 
 Karunya Kiranam is the app of Health Care Foundation, a registered charitable society in Kerala, India (Reg. SRA No. 423/2010).
 
 DEMO ACCOUNTS (fixed one-time code, no WhatsApp message is sent)
-1. Contributor: phone +91 90000 00001, code 123456. On the first screen tap "Get Started", keep the country as India (+91), enter 90000 00001, tap Continue, then enter 123456.
-2. Coordinator (approved): phone +91 90000 00002, code 123456. Same steps; this account opens on the coordinator dashboard.
+1. Contributor: phone +91 90000 00001, code 710099. On the first screen tap "Get Started", keep the country as India (+91), enter 90000 00001, tap Continue, then enter 710099.
+2. Coordinator (approved): phone +91 90000 00002, code 710099. Same steps; this account opens on the coordinator dashboard.
 
 CONTRIBUTIONS ARE MADE ON OUR WEBSITE (Guideline 3.2.2(iv))
 The iOS app does not collect money and contains no payment SDK. Every contribution is made on our website, kiranam.online, opened in Safari:
