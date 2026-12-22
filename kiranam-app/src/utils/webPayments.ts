@@ -1,4 +1,4 @@
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 import { APP_LANDING_URL } from '@/utils/links';
 import { supabase } from '@/lib/supabase';
 
@@ -8,10 +8,16 @@ import { supabase } from '@/lib/supabase';
  * donation, setting the monthly amount, autopay setup — happens on
  * kiranam.online, opened in Safari. Android keeps the in-app Razorpay flow.
  *
- * Every payment entry point branches on this one flag, so the Android code
- * paths stay exactly as they were.
+ * The Android payment code must not ship in the iOS binary at all: App Store
+ * Review treats payment code that is present but switched off as a hidden
+ * feature (Guideline 5.6). So:
+ * - the payment screens and the Razorpay calls live in platform files
+ *   (screens/*Screen.ios.tsx, utils/razorpayCheckout.ios.ts), and
+ * - screens that branch on iPhone vs Android define their own
+ *   `const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios'`. Expo fixes
+ *   that at build time and the minifier drops the Android branch. An
+ *   imported constant would not be removed, so don't export one from here.
  */
-export const PAYMENTS_ON_WEBSITE = Platform.OS === 'ios';
 
 export const CONTRIBUTE_URL = `${APP_LANDING_URL}/contribute`;
 

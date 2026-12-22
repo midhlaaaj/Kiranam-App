@@ -9,8 +9,8 @@ import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
 import { formatMoney, formatDate, getDeviceLocale } from '@/utils/format';
 import { peekPendingReferralCode, clearPendingReferralCode } from '@/utils/referral';
-import { friendlyError, getEdgeFunctionErrorMessage, getRazorpayCheckoutErrorMessage } from '@/utils/errors';
-import { getRazorpayCheckout } from '@/utils/razorpayCheckout';
+import { friendlyError, getEdgeFunctionErrorMessage } from '@/utils/errors';
+import { authorizeAutopay, startInAppPayment } from '@/utils/razorpayCheckout';
 
 // Interfaces for our app types
 export interface Campaign {
@@ -155,7 +155,7 @@ interface AppContextType {
   campaignGiving: number;
 
   // App Actions
-  makeRazorpayPayment: (amount: number, label: string, campaignId?: string, allowRepeat?: boolean) => Promise<PaymentRecord>;
+  payInApp: (amount: number, label: string, campaignId?: string, allowRepeat?: boolean) => Promise<PaymentRecord>;
   recordOfflineContribution: (
     contributorId: string,
     amount: number,
@@ -809,8 +809,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // A live UPI/card mandate lives at Razorpay, not in our database, so
     // deleting the account alone would leave it charging. Cancel it first and
     // stop if that fails, rather than deleting and leaving the charges running.
+    // A 'created' mandate was never authorized, so it can't charge anyone and
+    // must not block deletion (Razorpay may refuse to cancel an expired one).
     const liveMandate =
-      isAutopayEnabled || ['created', 'authenticated', 'active', 'pending', 'halted'].includes(mandateStatus ?? '');
+      isAutopayEnabled || ['authenticated', 'active', 'pending', 'halted'].includes(mandateStatus ?? '');
     if (liveMandate) {
       const { error: cancelError } = await supabase.functions.invoke('cancel-razorpay-subscription', { body: {} });
       if (cancelError) {
@@ -1038,61 +1040,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { error: null };
   };
 
-  // Real recurring autopay via a Razorpay Subscription — the contributor
-  // authorizes a UPI Autopay/card mandate once, and Razorpay charges them
-  // automatically every cycle after that. Mirrors makeRazorpayPayment's own
-  // create → native checkout → verify shape, but with a subscription_id
-  // instead of an order_id, since a mandate is authorized rather than a
-  // single payment captured.
+  // Real recurring autopay via a Razorpay Subscription (Android only; the
+  // iOS build gets a stub, see utils/razorpayCheckout.ios.ts).
   const enableAutopay = async (amount: number): Promise<{ error: string | null }> => {
     if (!session) return { error: 'Not signed in' };
-    // Android only — the iPhone app takes no payments; autopay is set up on
-    // the website. Checked before any mandate is created server-side.
-    if (Platform.OS !== 'android') return { error: 'Autopay is set up on our website.' };
-    try {
-      const { data: subData, error: subError } = await supabase.functions.invoke('create-razorpay-subscription', {
-        body: { amount },
-      });
-      if (subError || !subData) {
-        return { error: subError ? await getEdgeFunctionErrorMessage(subError) : 'Could not create subscription' };
-      }
-
-      const checkoutResult = await getRazorpayCheckout().open({
-        key: subData.keyId,
-        subscription_id: subData.subscriptionId,
-        name: 'Kiranam',
-        description: 'Monthly Autopay Authorization',
-        prefill: {
-          name: userName || undefined,
-          email: userEmail || undefined,
-          contact: phone || undefined,
-        },
-        theme: { color: '#EC2028' },
-      });
-
-      const { data: verifyData, error: verifyError } = await supabase.functions.invoke('verify-razorpay-subscription', {
-        body: {
-          razorpay_subscription_id: checkoutResult.razorpay_subscription_id,
-          razorpay_payment_id: checkoutResult.razorpay_payment_id,
-          razorpay_signature: checkoutResult.razorpay_signature,
-        },
-      });
-      if (verifyError || !verifyData?.record) {
-        return { error: verifyError ? await getEdgeFunctionErrorMessage(verifyError) : 'Could not verify autopay' };
-      }
-
-      setAutopayEnabledState(true);
-      setMandateStatus('authenticated');
-      setCommitmentAmountState(amount);
-      setHasCommitment(true);
-      return { error: null };
-    } catch (err) {
-      // Razorpay's native SDK rejects the promise (rather than resolving
-      // with an error field) on both a user-cancelled checkout and a real
-      // payment/authentication failure — getRazorpayCheckoutErrorMessage
-      // tells those apart and never surfaces the raw rejection payload.
-      return { error: getRazorpayCheckoutErrorMessage(err) };
-    }
+    const { error } = await authorizeAutopay({ amount, prefill: checkoutPrefill() });
+    if (error) return { error };
+    setAutopayEnabledState(true);
+    setMandateStatus('authenticated');
+    setCommitmentAmountState(amount);
+    setHasCommitment(true);
+    return { error: null };
   };
 
   const disableAutopay = async (): Promise<{ error: string | null }> => {
@@ -1245,50 +1203,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Action: real Razorpay payment — creates an order server-side, launches native
-  // checkout, then verifies the signature server-side before recording the payment.
+  // Action: real Razorpay payment (Android only; the iOS build gets a stub,
+  // see utils/razorpayCheckout.ios.ts). The server creates the order and
+  // verifies the signature before recording the payment.
   // `allowRepeat` bypasses the one-payment-per-cycle guard — only ever set by
   // the "Pay again" flow (Home/Dashboard's "already paid this cycle" warning),
   // which is the contributor deliberately confirming a second contribution.
-  const makeRazorpayPayment = async (amount: number, label: string, campaignId?: string, allowRepeat?: boolean): Promise<PaymentRecord> => {
+  const payInApp = async (amount: number, label: string, campaignId?: string, allowRepeat?: boolean): Promise<PaymentRecord> => {
     if (!session) throw new Error('Not signed in');
     assertNotAlreadyPaidThisCycle(label, allowRepeat);
-    // Android only — the iOS binary doesn't contain Razorpay (see
-    // react-native.config.js); iOS payments happen on the website.
-    if (Platform.OS !== 'android') throw new Error('Payments are made on our website.');
-
-    const { data: orderData, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
-      body: { amount, label, campaignId },
-    });
-    if (orderError || !orderData) throw orderError || new Error('Could not create payment order');
-
-    // Native module — loaded lazily, only inside this payment flow.
-    const checkoutResult = await getRazorpayCheckout().open({
-      key: orderData.keyId,
-      amount: orderData.amount,
-      currency: orderData.currency,
-      order_id: orderData.orderId,
-      name: 'Kiranam',
-      description: label,
-      prefill: {
-        name: userName || undefined,
-        email: userEmail || undefined,
-        contact: phone || undefined,
-      },
-      theme: { color: '#EC2028' },
-    });
-
-    const { data: verifyData, error: verifyError } = await supabase.functions.invoke('verify-razorpay-payment', {
-      body: {
-        razorpay_order_id: checkoutResult.razorpay_order_id,
-        razorpay_payment_id: checkoutResult.razorpay_payment_id,
-        razorpay_signature: checkoutResult.razorpay_signature,
-      },
-    });
-    if (verifyError || !verifyData?.record) throw verifyError || new Error('Payment verification failed');
-
-    return applySuccessfulPayment(verifyData.record, amount, label, campaignId);
+    const record = await startInAppPayment({ amount, label, campaignId, prefill: checkoutPrefill() });
+    return applySuccessfulPayment(record, amount, label, campaignId);
   };
+
+  const checkoutPrefill = () => ({
+    name: userName || undefined,
+    email: userEmail || undefined,
+    contact: phone || undefined,
+  });
 
   // Action: a coordinator records a monthly/campaign payment collected offline
   // (cash, UPI outside the app, etc.) for a contributor assigned to them.
@@ -1457,7 +1389,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       coordinatorMembers,
       totalContributed,
       campaignGiving,
-      makeRazorpayPayment,
+      payInApp,
       recordOfflineContribution,
       fetchContributorNotes,
       addContributorNote,

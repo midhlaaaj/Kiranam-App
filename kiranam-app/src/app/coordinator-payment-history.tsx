@@ -5,7 +5,12 @@ import { useApp, PaymentRecord } from '@/context/AppContext';
 import { ArrowLeft, ChevronRight, ShieldCheck } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney } from '@/utils/format';
-import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
+import { openContributePage } from '@/utils/webPayments';
+
+// iPhone takes no payments in the app. Defined here, not imported, so the
+// value is fixed at build time and the Android-only payment branches below
+// are left out of the iOS bundle (see utils/webPayments.ts).
+const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios';
 
 export default function CoordinatorPaymentHistoryScreen() {
   const router = useRouter();

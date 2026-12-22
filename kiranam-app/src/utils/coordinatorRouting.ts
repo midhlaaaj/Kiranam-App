@@ -1,7 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Href } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
+
+// iPhone takes no payments in the app. Defined here, not imported, so the
+// value is fixed at build time and the Android-only payment branches below
+// are left out of the iOS bundle (see utils/webPayments.ts).
+const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios';
 
 const welcomeSeenKey = (uid: string) => `kiranam.volunteerWelcomeSeen.${uid}`;
 const rejectionSeenKey = (uid: string) => `kiranam.rejectionAckedApplicationId.${uid}`;

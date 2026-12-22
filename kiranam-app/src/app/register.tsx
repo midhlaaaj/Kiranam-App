@@ -13,7 +13,11 @@ import { peekPendingReferralCode } from '@/utils/referral';
 import { resolveApprovedCoordinatorRoute } from '@/utils/coordinatorRouting';
 import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Check } from 'lucide-react-native';
-import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
+
+// iPhone takes no payments in the app. Defined here, not imported, so the
+// value is fixed at build time and the Android-only payment branches below
+// are left out of the iOS bundle (see utils/webPayments.ts).
+const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios';
 
 // iPhone shows two consent boxes (App Store Guideline 5.1.1: promotional
 // messages can't be a condition of using the app). Android keeps the notice

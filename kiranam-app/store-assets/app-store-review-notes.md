@@ -1,5 +1,7 @@
 # App Store — Notes for Review (Karunya Kiranam 1.2.0)
 
+> **Superseded** by `app-store-1.2.0-submission.md` (Part C), which has the up-to-date notes, store text, privacy answers and checklist.
+
 Paste the text between the lines into App Store Connect → App Review Information → Notes.
 Before pasting, fill in the contact phone `[FILL IN]` value and confirm both demo numbers are listed in
 Supabase → Authentication → Phone → Test numbers with OTP 710099 (otherwise no code arrives).
@@ -41,8 +43,6 @@ OTHER BEHAVIOUR YOU MAY SEE
 
 DIFFERENCES BY PLATFORM OR REGION
 • UPI payment options on the website are available only for Indian bank accounts; cards work from anywhere.
-• The Android app takes payments in the app; the iOS app does not (see above).
-• Android only: on first launch the app reads a referral link from the clipboard once. This never runs on iPhone; iPhone users type the code.
 
 We're happy to provide a screen recording or join a call. Contact: support@kiranam.online, [FILL IN phone].
 

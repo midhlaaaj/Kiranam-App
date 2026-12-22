@@ -7,7 +7,11 @@ import { supabase } from '@/lib/supabase';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/Button';
 import { markRejectionAcknowledged } from '@/utils/coordinatorRouting';
-import { PAYMENTS_ON_WEBSITE } from '@/utils/webPayments';
+
+// iPhone takes no payments in the app. Defined here, not imported, so the
+// value is fixed at build time and the Android-only payment branches below
+// are left out of the iOS bundle (see utils/webPayments.ts).
+const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios';
 
 // Reached (once per rejected application) via resolvePostAuthRoute/
 // checkFreshRejection — for both a fresh coordinator-only signup and an

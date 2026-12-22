@@ -25,7 +25,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMoney, getGreeting } from '@/utils/format';
 import { referralShareMessage } from '@/utils/links';
-import { PAYMENTS_ON_WEBSITE, openContributePage } from '@/utils/webPayments';
+import { openContributePage } from '@/utils/webPayments';
+
+// iPhone takes no payments in the app. Defined here, not imported, so the
+// value is fixed at build time and the Android-only payment branches below
+// are left out of the iOS bundle (see utils/webPayments.ts).
+const PAYMENTS_ON_WEBSITE = process.env.EXPO_OS === 'ios';
 
 export default function CoordinatorDashboardScreen() {
   const tabBarPadding = useTabBarPadding();

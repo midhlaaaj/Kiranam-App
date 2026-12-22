@@ -1,7 +1,22 @@
-// iPhone: no in-app payments — contributions are made on kiranam.online in
-// Safari. This stub keeps the Razorpay package out of the iOS bundle.
-import type { RazorpayCheckoutModule } from './razorpayCheckout';
+// iPhone: the app takes no payments. Contributions are made on kiranam.online
+// in Safari. Metro picks this file on iOS instead of razorpayCheckout.ts, so no
+// payment code ships in the iOS binary (see the note there).
+import type { CheckoutPrefill, VerifiedContribution } from './razorpayCheckout';
 
-export function getRazorpayCheckout(): RazorpayCheckoutModule {
-  return { open: () => Promise.reject(new Error('Payments are made on our website.')) };
+const ON_WEBSITE = 'Payments are made on our website.';
+
+export async function startInAppPayment(_opts: {
+  amount: number;
+  label: string;
+  campaignId?: string;
+  prefill: CheckoutPrefill;
+}): Promise<VerifiedContribution> {
+  throw new Error(ON_WEBSITE);
+}
+
+export async function authorizeAutopay(_opts: {
+  amount: number;
+  prefill: CheckoutPrefill;
+}): Promise<{ error: string | null }> {
+  return { error: ON_WEBSITE };
 }
