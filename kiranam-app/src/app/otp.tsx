@@ -33,6 +33,8 @@ function countryFromE164(phoneE164: string) {
   return match || getCountryByIso2('IN')!;
 }
 
+const OTP_LENGTH = 6;
+
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
@@ -42,7 +44,10 @@ export default function OtpScreen() {
   const params = useLocalSearchParams<{ role?: string }>();
   const role = params.role === 'coordinator' ? 'coordinator' : 'contributor';
   const { phone, setPhone, signInWithPhone, verifyOtpCode } = useApp();
-  const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
+  // One input owns the whole code; the six boxes only display it.
+  const [code, setCode] = useState('');
+  const [codeFocused, setCodeFocused] = useState(false);
+  const otp = Array.from({ length: OTP_LENGTH }, (_, i) => code[i] ?? '');
   const [resendSeconds, setResendSeconds] = useState(30);
   const [isEditingPhone, setIsEditingPhone] = useState(false);
   const [draftCountry, setDraftCountry] = useState(() => countryFromE164(phone));
@@ -51,15 +56,7 @@ export default function OtpScreen() {
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
 
-  // References for shifting focus
-  const inputRefs = [
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-  ];
+  const codeInputRef = useRef<TextInput>(null);
 
   // Countdown timer for resending OTP
   useEffect(() => {
@@ -69,57 +66,22 @@ export default function OtpScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  const handleTextChange = (text: string, index: number) => {
-    // Only accept numbers
-    let clean = text.replace(/[^0-9]/g, '');
-
-    // Typed into a box that already had a digit (cursor after it, not
-    // selected): keep just the new digit.
-    if (clean.length === 2 && otp[index] && clean.startsWith(otp[index])) clean = clean.slice(1);
-
-    if (clean.length > 1) {
-      // The whole code arrived at once — iOS's "From Messages" / copied-code
-      // suggestion above the keyboard, or a paste. Spread it across the
-      // boxes (a full code always fills from the first box) instead of
-      // keeping only its first digit.
-      const start = clean.length >= 6 ? 0 : index;
-      const digits = (clean.length >= 6 ? clean.slice(0, 6) : clean).split('');
-      const newOtp = [...otp];
-      digits.forEach((d, k) => {
-        if (start + k < 6) newOtp[start + k] = d;
-      });
-      setOtp(newOtp);
-      setError('');
-      if (newOtp.every((d) => d !== '')) {
-        Keyboard.dismiss();
-      } else {
-        inputRefs[Math.min(start + digits.length, 5)].current?.focus();
-      }
-      return;
-    }
-
-    const newOtp = [...otp];
-    newOtp[index] = clean;
-    setOtp(newOtp);
-
-    // Auto-focus next input
-    if (clean && index < 5) {
-      inputRefs[index + 1].current?.focus();
-    }
-  };
-
-  const handleKeyPress = (e: any, index: number) => {
-    // Detect backspace to delete previous box
-    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-      const newOtp = [...otp];
-      newOtp[index - 1] = '';
-      setOtp(newOtp);
-      inputRefs[index - 1].current?.focus();
-    }
+  // The code is typed, pasted or autofilled into a single transparent
+  // TextInput laid over the six boxes. Six separate inputs that move focus
+  // and hand digits to each other from onChangeText fight the native field
+  // on iOS: typed digits repeat, and an autofilled code briefly shows in
+  // full inside the first box before being spread. With one field there is
+  // nothing to spread; native editing (typing, backspace, paste, the iOS
+  // QuickType code) just works and the boxes mirror `code`.
+  const handleCodeChange = (text: string) => {
+    const clean = text.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH);
+    setCode(clean);
+    setError('');
+    if (clean.length === OTP_LENGTH) Keyboard.dismiss();
   };
 
   const handleResend = async (phoneE164?: string) => {
-    setOtp(['', '', '', '', '', '']);
+    setCode('');
     setError('');
     // Countdown only resets on a *confirmed* send — otherwise a rejected
     // resend (e.g. blocked by the server-side OTP rate limit) would silently
@@ -130,7 +92,7 @@ export default function OtpScreen() {
       return;
     }
     setResendSeconds(30);
-    inputRefs[0].current?.focus();
+    codeInputRef.current?.focus();
   };
 
   const animateLayout = () => {
@@ -165,13 +127,12 @@ export default function OtpScreen() {
     handleResend(phoneE164);
   };
 
-  const isOtpFilled = otp.every((val) => val !== '');
+  const isOtpFilled = code.length === OTP_LENGTH;
 
   const handleVerify = async () => {
     if (!isOtpFilled) return;
     setVerifying(true);
     try {
-      const code = otp.join('');
       const { error: verifyError } = await verifyOtpCode(phone, code);
       if (verifyError) {
         setError(friendlyError(verifyError));
@@ -290,29 +251,41 @@ export default function OtpScreen() {
         {/* Validity matches Supabase Auth → Phone → "SMS OTP Expiry" (600s). */}
         <Text style={styles.subtitle}>A 6-digit code was sent via WhatsApp. It&apos;s valid for 10 minutes.</Text>
 
-        {/* 6 code input fields */}
+        {/* 6 code boxes: plain views showing `code`; the transparent
+            input on top receives the taps, keyboard, paste and autofill. */}
         <View style={styles.otpContainer}>
           {otp.map((digit, i) => (
-            <TextInput
+            <View
               key={i}
-              ref={inputRefs[i]}
               style={[
                 styles.otpInput,
-                digit ? styles.otpInputFilled : null
+                digit ? styles.otpInputFilled : null,
+                codeFocused && !digit && i === code.length ? styles.otpInputActive : null,
               ]}
-              value={digit}
-              onChangeText={(text) => handleTextChange(text, i)}
-              onKeyPress={(e) => handleKeyPress(e, i)}
-              keyboardType="number-pad"
-              textContentType={i === 0 ? 'oneTimeCode' : 'none'}
-              autoComplete={i === 0 ? 'sms-otp' : 'off'}
-              // Not 1: an autofilled or pasted code arrives in one box as the
-              // whole string, and maxLength 1 would cut it to its first digit
-              // before handleTextChange could spread it across the boxes.
-              maxLength={6}
-              selectTextOnFocus
-            />
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
+              <Text style={styles.otpDigit}>{digit}</Text>
+            </View>
           ))}
+          <TextInput
+            ref={codeInputRef}
+            style={styles.otpHiddenInput}
+            value={code}
+            onChangeText={handleCodeChange}
+            onFocus={() => setCodeFocused(true)}
+            onBlur={() => setCodeFocused(false)}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete={Platform.OS === 'ios' ? 'one-time-code' : 'sms-otp'}
+            maxLength={OTP_LENGTH}
+            caretHidden
+            selectionColor="transparent"
+            autoCorrect={false}
+            spellCheck={false}
+            accessibilityLabel="6-digit verification code"
+            accessibilityHint="Enter the code sent to you on WhatsApp"
+          />
         </View>
 
         {/* Resend Action */}
@@ -453,6 +426,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   otpContainer: {
+    position: 'relative',
     flexDirection: 'row',
     justifyContent: 'space-between',
     width: '100%',
@@ -465,14 +439,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: '#E4E1DC',
     borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpDigit: {
     fontFamily: 'Inter-Bold',
     fontWeight: '700',
     fontSize: 23,
     color: '#0C0C0D',
-    textAlign: 'center',
   },
   otpInputFilled: {
     borderBottomColor: '#EC2028',
+  },
+  otpInputActive: {
+    borderBottomColor: '#B0ADA8',
+  },
+  // Covers the boxes so a tap anywhere on them focuses it (and long-press
+  // offers Paste). Text, caret and selection are transparent; not opacity 0,
+  // since iOS skips hit-testing views that are (almost) fully transparent.
+  otpHiddenInput: {
+    ...StyleSheet.absoluteFill,
+    color: 'transparent',
+    backgroundColor: 'transparent',
+    fontSize: 1,
+    padding: 0,
   },
   resendLink: {
     fontFamily: 'Inter-Bold',
