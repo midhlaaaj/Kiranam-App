@@ -87,7 +87,6 @@ interface AppContextType {
   userEmail: string;
   setUserEmail: (email: string) => void;
   isEmailVerified: boolean;
-  emailReceipt: (receipt: { txnId: string; amount: number; label: string; dateStr: string; pdfBase64: string }) => Promise<{ error: string | null }>;
   userAvatarUrl: string;
   isLoggedIn: boolean;
   isCoordinator: boolean;
@@ -168,7 +167,6 @@ interface AppContextType {
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
   deleteAllNotifications: () => Promise<void>;
-  addCampaign: (campaign: Omit<Campaign, 'id' | 'raisedFmt' | 'goalFmt' | 'pct'>) => void;
 
   // Manual refresh (pull-to-refresh) — data also auto-syncs via realtime
   // subscriptions and foreground/interval polling, see AppProvider.
@@ -944,13 +942,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
 
-  const emailReceipt = async (receipt: { txnId: string; amount: number; label: string; dateStr: string; pdfBase64: string }) => {
-    if (!session) return { error: 'Not signed in' };
-    const { error } = await supabase.functions.invoke('send-receipt-email', { body: receipt });
-    if (error) return { error: friendlyError(error.message) };
-    return { error: null };
-  };
-
   const updateProfilePhoto = async (localUri: string) => {
     if (!session) return { error: 'Not signed in' };
     try {
@@ -1322,18 +1313,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const addCampaign = (camp: Omit<Campaign, 'id' | 'raisedFmt' | 'goalFmt' | 'pct'>) => {
-    supabase.from('campaigns').insert({
-      title: camp.title,
-      goal: camp.goal,
-      raised: camp.raised,
-      status: camp.status,
-    }).then(({ error }) => {
-      if (error) console.error('Failed to add campaign:', error.message);
-      else refreshCampaigns();
-    });
-  };
-
   const refreshAll = useCallback(async () => {
     await Promise.all([refreshCampaigns(), refreshEvents(), refreshUserData()]);
   }, [refreshCampaigns, refreshEvents, refreshUserData]);
@@ -1356,7 +1335,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userName, setUserName,
       userEmail, setUserEmail,
       isEmailVerified,
-      emailReceipt,
       userAvatarUrl,
       isLoggedIn: !!session,
       isCoordinator,
@@ -1396,7 +1374,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markNotificationAsRead,
       markAllNotificationsAsRead,
       deleteAllNotifications,
-      addCampaign,
       refreshCampaigns,
       refreshEvents,
       refreshUserData,

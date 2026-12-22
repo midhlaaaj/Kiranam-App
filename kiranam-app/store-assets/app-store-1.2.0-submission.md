@@ -31,7 +31,7 @@ Work through Part A in order; Parts B–F are the texts to paste.
 - [ ] **App Review Information:** sign-in required **ON**. User name `9000000001`, password `710099`.
 - [ ] **Notes:** paste **Part C**. It's under Apple's 4,000-character limit.
 - [ ] **Contact information:** name, email and phone. A real phone number is required.
-- [ ] **Attachment** (optional but recommended): attach `app-store-1.2.0-reviewer-guide.pdf` (Part D as a PDF). A 60–90 second screen recording of Part F also helps a lot.
+- [ ] **Attachments (required — Part C says they're attached):** a 60–90 second screen recording of Part F on a physical iPhone with build 9 (sign-in, Home, contribute on the website and return, receipts, Profile, Delete Account on a throwaway number, not a demo account), and `app-store-1.2.0-reviewer-guide.pdf` regenerated from the current Part D.
 - [ ] Version release: "Manually release this version" is the safest choice.
 
 ### 5. App Store Connect → app-level pages
@@ -127,24 +127,28 @@ The name shown is "User" and the phone number is +919100000000. No real person's
 ```
 Karunya Kiranam is the member app of Health Care Foundation, a registered non-profit in Kozhikode, Kerala, India (Reg. SRA No. 423/2010; approved under Section 80G of the Income Tax Act, approval no. AAATH8790C28KC02). The foundation is the developer of this app. Donations go only to this charity.
 
+WHAT CHANGED IN THIS BUILD (our response to Guideline 5.6)
+Earlier iOS builds still contained inactive in-app payment code shared with our Android app. It could not be reached on iPhone, but it was in the binary. This build removes it: the iOS app has no payment SDK, payment screens or payment-provider calls, and never reads the clipboard. Every feature is described below and reachable with the demo accounts.
+
+SCREEN RECORDING
+A recording of the full flow on an iPhone is attached (sign-in, Home, campaigns, contributing on the website and returning to the app, receipts, Profile, Delete Account).
+
 DEMO ACCOUNTS (fixed code, no WhatsApp message is sent)
 1. Contributor: +91 90000 00001, code 710099
 2. Coordinator (approved): +91 90000 00002, code 710099
 Tap "Get Started", keep India (+91), enter the 10-digit number, tap Continue, enter 710099.
+Both accounts stay active, with this fixed code and no other verification, for the whole review.
 
 USUAL SIGN-IN (real users)
-No passwords. A person picks their country, enters their mobile number and gets a 6-digit code on WhatsApp (valid 10 minutes; "Resend code" after 30 seconds). iOS offers the code above the keyboard; one tap fills it. New users then enter their name and accept the consents below; returning users go straight to Home.
+No passwords: choose a country, enter a mobile number, then the 6-digit code sent on WhatsApp (valid 10 minutes). New users add their name and accept the consents below.
 
 PAYMENTS: NONE IN THE iOS APP (Guidelines 3.1.1 / 3.2.2(iv))
-The iOS app contains no payment SDK or payment code and never collects money. All contributions are made on our website in Safari:
-- Home > "Contribute on our website", or Profile > "Change monthly contribution", opens kiranam.online/contribute (choose/change monthly amount, pay for this month, set up or change autopay).
-- Campaign > "Donate on our website" opens kiranam.online/donate/<id> on the campaign page.
-The website opens already signed in to the same account via a one-time code in the link (expires in 60 seconds, works once, removed from the address bar). If it can't be used, the website asks for the phone number and WhatsApp code. Amounts are chosen only on the website; payment is by Razorpay. After paying, the site shows "Thank you" and returns to the app via kiranamapp://. The app shows history, receipts, reminders and autopay status, and can turn autopay off (cancelling never charges).
+The iOS app never collects money. Home > "Contribute on our website" or Profile > "Change monthly contribution" opens kiranam.online/contribute in Safari; Campaign > "Donate on our website" opens kiranam.online/donate/<id>. The site opens already signed in (one-time code, valid 60 seconds, single use), takes payment by Razorpay, then returns to the app via kiranamapp://. The app shows history, receipts and autopay status, and can turn autopay off (this never charges).
 
 ROLES
-Contributor tabs: Home (monthly status, campaigns, events, setup checklist), Campaigns (active/completed, progress), Events (upcoming/past), Contributions (history; each opens a receipt you can share), Profile (monthly amount via website, autopay off, pause contributions, message choices, edit name/photo/email, support, terms, privacy, Delete Account). Bell = in-app notifications.
-Coordinator tabs (demo 2): Dashboard (own contribution, team summary, referral code), Contributors (assigned people, monthly status, WhatsApp link), Explore (campaigns/events), Referrals (people who joined with their code), Profile. "Record contribution" on a contributor only logs cash/bank money given to the foundation outside the app; no money moves in the app.
-Becoming a coordinator: Profile > "Become a Coordinator" (or "Want to be a coordinator instead?" at sign-in) > read what it involves > write why > agree to the code of conduct > submit. An admin approves or rejects in our web admin; until then the person sees "under review" and can keep using the app as a contributor.
+Contributor tabs: Home, Campaigns, Events, Contributions (history and shareable receipts), Profile (monthly amount via website, autopay off, pause contributions, messages, edit details, support, terms, privacy, Delete Account). Bell = notifications.
+Coordinator tabs (demo 2): Dashboard (own contribution, team summary, referral code), Contributors (assigned people and monthly status), Explore, Referrals, Profile. "Record contribution" only logs cash or bank money given to the foundation outside the app; no money moves in the app.
+Becoming a coordinator: Profile > "Become a Coordinator" > read what it involves > write why > agree to the code of conduct > submit. An admin approves or rejects; meanwhile the person stays a contributor.
 
 CONSENT AND PERMISSIONS
 Sign-up: name, a required checkbox (Terms, Privacy Policy, transactional WhatsApp: login codes, receipts, reminders) and a separate optional unticked checkbox for campaign/event updates (WhatsApp + push), changeable in Profile > Messages. Optional referral code.
@@ -153,13 +157,20 @@ Permissions, only when used: notifications (after sign-in), photo library or cam
 ACCOUNT DELETION
 Profile > Delete Account > type "delete my account" > Delete. This removes the account and sign-in immediately.
 
+EXTERNAL SERVICES
+- Supabase: accounts and app data
+- WhatsApp Business Platform (Meta): login codes, receipts, reminders
+- Razorpay: payments, on our website only
+- Apple Push Notification service (via Expo): notifications
+
+REGIONAL DIFFERENCES
+The app works the same in every region. On the website, UPI needs an Indian bank account; cards work everywhere.
+
 OTHER
 - "Update required" screen opens this app's App Store page only.
 - kiranam.online/join?ref=CODE invite links open the app with the code pre-filled.
-- UPI on the website needs an Indian bank; cards work everywhere.
 
-Contact: Muhammed Midhlaj, +91 99466 61059, support@kiranam.online. Happy to share a screen recording or join a call.
-```
+Contact: Muhammed Midhlaj, +91 99466 61059, support@kiranam.online. Happy to join a call.```
 
 ---
 
@@ -292,6 +303,7 @@ Some contributors were added by the foundation before the app existed. These are
 | Contact Info → Email Address | Yes | Yes | No | App Functionality |
 | Contact Info → Phone Number | Yes | Yes | No | App Functionality |
 | User Content → Photos or Videos | Yes (profile photo) | Yes | No | App Functionality |
+| User Content → Other User Content | Yes (coordinator application text, coordinators' notes about contributors) | Yes | No | App Functionality |
 | Identifiers → User ID | Yes | Yes | No | App Functionality |
 | Identifiers → Device ID | Yes (push token) | Yes | No | App Functionality |
 | Purchases → Purchase History | Yes (contribution history) | Yes | No | App Functionality |

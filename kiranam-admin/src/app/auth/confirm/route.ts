@@ -36,22 +36,12 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
     if (!error) {
-      const isMobileDeepLink = next.startsWith('kiranamapp://');
-      if (isMobileDeepLink && data.session) {
-        const appUrl = new URL(next);
-        appUrl.searchParams.set('access_token', data.session.access_token);
-        appUrl.searchParams.set('refresh_token', data.session.refresh_token);
-        // Route through /auth/verifying instead of redirecting straight to
-        // the app: the token is already spent at this point (verifyOtp just
-        // consumed it above), so this hop is purely cosmetic/UX — a visible
-        // "Authenticating → Verified" moment plus a manual "Open the app"
-        // button, since some in-app browsers (Mail's built-in Safari view,
-        // Gmail's webview) block a JS-triggered kiranamapp:// navigation.
-        const verifyingUrl = new URL('/auth/verifying', request.url);
-        verifyingUrl.searchParams.set('next', appUrl.toString());
-        return NextResponse.redirect(verifyingUrl);
-      }
-
+      // Session tokens are never forwarded to the mobile app's kiranamapp://
+      // scheme: any app can register a custom scheme and read them. The app
+      // signs in by WhatsApp code and doesn't use these links any more; a
+      // kiranamapp:// `next` fails the host check below and lands on
+      // /auth/error. If email login is ever restored, use a Universal Link
+      // (https) instead of the custom scheme.
       const targetUrl = new URL(next, request.url);
       const isCrossHost = targetUrl.host !== request.nextUrl.host;
       if (isCrossHost) {

@@ -61,11 +61,11 @@ export default function PrivacyPolicyScreen() {
           {'•'} Device and technical information: device model, OS version, app
           version, unique installation identifiers, and IP address. We don&apos;t use
           a crash-reporting or analytics SDK.{'\n\n'}
-          {'•'} Android only, one-time clipboard check: the first time the app
-          opens after install on Android, it checks the clipboard once for a
-          Kiranam invite link copied by our website, so your invite can be
-          applied. Nothing else on the clipboard is read or kept. The iPhone
-          app never reads the clipboard.{'\n\n'}
+          {/* Android build only: the iPhone app never reads the clipboard.
+              Fixed at build time, so the iOS build doesn't carry this text. */}
+          {process.env.EXPO_OS === 'android'
+            ? "• One-time clipboard check: the first time the app opens after install, it checks the clipboard once for a Kiranam invite link copied by our website, so your invite can be applied. Nothing else on the clipboard is read or kept.\n\n"
+            : null}
           {'•'} A push-notification device token (via Firebase Cloud Messaging and
           Expo&apos;s push service) so we can deliver notifications you haven&apos;t
           opted out of.{'\n\n'}

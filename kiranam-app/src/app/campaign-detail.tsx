@@ -103,7 +103,6 @@ export default function CampaignDetailScreen() {
           ) : (
             <View style={styles.coverPlaceholderContent}>
               <Heart size={26} color="#D8A8A8" strokeWidth={1.5} />
-              <Text style={styles.coverPlaceholderText}>campaign cover image</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -232,12 +231,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-  },
-  coverPlaceholderText: {
-    fontFamily: 'Inter',
-    fontSize: 11.5,
-    color: '#B0ADA8',
-    textTransform: 'uppercase',
   },
   detailsContainer: {
     padding: 22,
