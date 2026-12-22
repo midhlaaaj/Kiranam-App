@@ -108,7 +108,7 @@ const nextConfig: NextConfig = {
       // cache — Next.js marks those private/no-store itself.
       // Scoped to the public host: "/" on admin.kiranam.online is the
       // signed-in dashboard.
-      ...["/", "/landing", "/join", "/legal/:path*"].map((source) => ({
+      ...["/", "/landing", "/join", "/contact", "/legal/:path*"].map((source) => ({
         source,
         has: [{ type: "host" as const, value: "(www\\.)?kiranam\\.online" }],
         headers: [

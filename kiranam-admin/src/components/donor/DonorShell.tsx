@@ -19,9 +19,12 @@ export function DonorShell({ children, bottomBar = false }: { children: React.Re
           <Link href="/legal/terms" className="py-1 hover:text-[#0C0C0D]">
             Terms
           </Link>
-          <a href="mailto:support@kiranam.online" className="py-1 hover:text-[#0C0C0D]">
-            Support
-          </a>
+          <Link href="/legal/refund" className="py-1 hover:text-[#0C0C0D]">
+            Refunds
+          </Link>
+          <Link href="/contact" className="py-1 hover:text-[#0C0C0D]">
+            Contact
+          </Link>
         </nav>
       </footer>
     </div>

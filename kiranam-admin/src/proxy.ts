@@ -37,6 +37,7 @@ function isPublicSitePath(pathname: string) {
   return (
     pathname === '/' ||
     pathname === '/join' ||
+    pathname === '/contact' ||
     isDonorPath(pathname) ||
     pathname.startsWith('/legal/') ||
     pathname.startsWith('/auth/')

@@ -62,8 +62,9 @@ export default function LandingPage() {
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 gap-y-1 font-medium">
             <Link href="/legal/privacy" className={styles.footLink}>Privacy</Link>
             <Link href="/legal/terms" className={styles.footLink}>Terms</Link>
+            <Link href="/legal/refund" className={styles.footLink}>Refunds</Link>
             <Link href="/legal/data-deletion" className={styles.footLink}>Data deletion</Link>
-            <a href="mailto:support@kiranam.online" className={styles.footLink}>Support</a>
+            <Link href="/contact" className={styles.footLink}>Contact</Link>
           </nav>
         </div>
       </footer>
