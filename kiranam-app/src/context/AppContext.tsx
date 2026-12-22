@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import * as FileSystem from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Image as ExpoImage } from 'expo-image';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
@@ -219,6 +220,15 @@ const normalizePhone = (raw: string) => (raw && !raw.startsWith('+') ? `+${raw}`
 // stored as two different-looking strings across rows, defeating the
 // UNIQUE constraint's ability to actually catch a real duplicate.
 const denormalizePhone = (e164: string) => e164.replace(/^\+/, '');
+
+// Download campaign and event cover images into the image cache as soon as the
+// lists load, so each cover appears at once when its screen opens. Without
+// this, a cover only starts downloading when its card first appears (e.g. a
+// past event's cover, which Home never shows), so it shows up late.
+const prefetchCovers = (urls: (string | null | undefined)[]) => {
+  const list = urls.filter((u): u is string => !!u);
+  if (list.length) ExpoImage.prefetch(list, 'memory-disk').catch(() => {});
+};
 
 // Best-effort — silently no-ops on a simulator, in Expo Go (remote push
 // isn't supported there as of SDK 53+), or if the user declines the
@@ -479,6 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         galleryUrls: galleryByCampaign.get(c.id) || [],
       };
     }));
+    prefetchCovers(data.map((c) => c.cover_image_url));
   }, []);
 
   const refreshEvents = useCallback(async () => {
@@ -514,6 +525,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       coverImageUrl: e.cover_image_url || null,
       galleryUrls: galleryByEvent.get(e.id) || [],
     })));
+    prefetchCovers(data.map((e) => e.cover_image_url));
   }, []);
 
   useEffect(() => {
